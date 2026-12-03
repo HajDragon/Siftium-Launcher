@@ -2,8 +2,8 @@ name: Build Application
 
 on:
   push:
-    branches-ignore:
-      - 'stable'
+    branches:
+      - main
     paths-ignore:
       - '**.md'
       - '**/LICENSE'
@@ -11,6 +11,7 @@ on:
       - '**.nix'
       - 'packages/**'
       - '.github/ISSUE_TEMPLATE/**'
+      - 'docs/**'
       - '.markdownlint**'
   pull_request:
     paths-ignore:
@@ -20,8 +21,14 @@ on:
       - '**.nix'
       - 'packages/**'
       - '.github/ISSUE_TEMPLATE/**'
+      - 'docs/**'
       - '.markdownlint**'
   workflow_dispatch:
+
+# a newer push to the same branch or PR makes the older run pointless
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build_debug:
