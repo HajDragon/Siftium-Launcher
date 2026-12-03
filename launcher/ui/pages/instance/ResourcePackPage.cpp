@@ -57,3 +57,6 @@ void ResourcePackPage::installResourcePacks()
 }
 
 #include "moc_ResourcePackPage.cpp"
+
+// Out of line: an inline copy in every includer duplicates under MinGW LTO.
+ResourcePackPage::~ResourcePackPage() = default;

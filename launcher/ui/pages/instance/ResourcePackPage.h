@@ -56,9 +56,7 @@ public:
     explicit ResourcePackPage(MinecraftInstance* instance,
                               std::shared_ptr<ResourcePackFolderModel> model,
                               QWidget* parent = 0);
-    virtual ~ResourcePackPage()
-    {
-    }
+    virtual ~ResourcePackPage();
 
     QString displayName() const override
     {

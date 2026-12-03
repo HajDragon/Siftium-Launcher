@@ -56,3 +56,6 @@ void TexturePackPage::installTexturePacks()
 }
 
 #include "moc_TexturePackPage.cpp"
+
+// Out of line: an inline copy in every includer duplicates under MinGW LTO.
+TexturePackPage::~TexturePackPage() = default;

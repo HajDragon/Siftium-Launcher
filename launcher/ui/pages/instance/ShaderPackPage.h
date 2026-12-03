@@ -55,9 +55,7 @@ public:
     explicit ShaderPackPage(MinecraftInstance* instance,
                             std::shared_ptr<ShaderPackFolderModel> model,
                             QWidget* parent = 0);
-    virtual ~ShaderPackPage()
-    {
-    }
+    virtual ~ShaderPackPage();
 
     QString displayName() const override
     {

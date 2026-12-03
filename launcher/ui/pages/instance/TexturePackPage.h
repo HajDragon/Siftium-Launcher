@@ -56,9 +56,7 @@ public:
     explicit TexturePackPage(MinecraftInstance* instance,
                              std::shared_ptr<TexturePackFolderModel> model,
                              QWidget* parent = 0);
-    virtual ~TexturePackPage()
-    {
-    }
+    virtual ~TexturePackPage();
 
     QString displayName() const override
     {
