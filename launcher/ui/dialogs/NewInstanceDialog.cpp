@@ -175,6 +175,7 @@ QList<BasePage*> NewInstanceDialog::getPages()
     }
     pages.append(new TechnicPage(this));
 
+    m_pages = pages;
     return pages;
 }
 
@@ -204,6 +205,7 @@ void NewInstanceDialog::setSuggestedPack(const QString& name,
 
     auto allowOK = task && !instName().isEmpty();
     m_buttons->button(QDialogButtonBox::Ok)->setEnabled(allowOK);
+    emit stateChanged();
 }
 
 void NewInstanceDialog::setSuggestedPack(const QString& name, QString version,
@@ -222,6 +224,7 @@ void NewInstanceDialog::setSuggestedPack(const QString& name, QString version,
 
     auto allowOK = task && !instName().isEmpty();
     m_buttons->button(QDialogButtonBox::Ok)->setEnabled(allowOK);
+    emit stateChanged();
 }
 
 void NewInstanceDialog::setSuggestedIconFromFile(const QString& path,
@@ -241,6 +244,7 @@ void NewInstanceDialog::setSuggestedIcon(const QString& key)
     importIcon = false;
 
     ui->iconButton->setIcon(icon);
+    emit stateChanged();
 }
 
 InstanceTask* NewInstanceDialog::extractTask()
@@ -266,6 +270,7 @@ void NewInstanceDialog::updateDialogState()
     {
         OkButton->setEnabled(allowOK);
     }
+    emit stateChanged();
 }
 
 QString NewInstanceDialog::instName() const
@@ -290,6 +295,43 @@ QString NewInstanceDialog::instGroup() const
 QString NewInstanceDialog::iconKey() const
 {
     return InstIconKey;
+}
+
+QString NewInstanceDialog::placeholderName() const
+{
+    return ui->instNameTextBox->placeholderText().trimmed();
+}
+
+bool NewInstanceDialog::canCreate() const
+{
+    return creationTask && !instName().isEmpty();
+}
+
+QStringList NewInstanceDialog::groupNames() const
+{
+    QStringList groups;
+    for (int i = 0; i < ui->groupBox->count(); i++)
+        groups.append(ui->groupBox->itemText(i));
+    return groups;
+}
+
+void NewInstanceDialog::setInstName(const QString& name)
+{
+    ui->instNameTextBox->setText(name);  // updateDialogState via textChanged
+}
+
+void NewInstanceDialog::setInstGroup(const QString& group)
+{
+    ui->groupBox->setCurrentText(group);
+    emit stateChanged();
+}
+
+void NewInstanceDialog::setIconKey(const QString& key)
+{
+    InstIconKey = key;
+    ui->iconButton->setIcon(APPLICATION->icons()->getIcon(InstIconKey));
+    importIcon = false;
+    emit stateChanged();
 }
 
 void NewInstanceDialog::on_iconButton_clicked()

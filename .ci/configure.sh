@@ -15,5 +15,12 @@ case "$(uname -s)" in
 	*) INSTALL_DIR="$PWD/install"
 esac
 
+# MinGW + LTO emits duplicate destructor thunks when headers are unity-batched
+# (multiple definition of ResourcePackPage::~ResourcePackPage ... at link time)
+UNITY=ON
+case "$(uname -s)" in
+	MINGW*|MSYS*|CYGWIN*) UNITY=OFF ;;
+esac
+
 cmake -S . -B build -DCMAKE_INSTALL_PREFIX="$INSTALL_DIR" -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
-	-DENABLE_LTO=ON -DUSE_CCACHE=ON -DENABLE_UNITY_BUILD=ON -G Ninja "$@"
+	-DENABLE_LTO=ON -DUSE_CCACHE=ON -DENABLE_UNITY_BUILD=$UNITY -G Ninja "$@"

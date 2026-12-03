@@ -36,6 +36,7 @@
 #include "AboutDialog.h"
 #include "BuildConfig.h"
 #include "ui_AboutDialog.h"
+#include "ui/AboutBridge.h"
 #include <QIcon>
 #include "Application.h"
 
@@ -43,30 +44,6 @@
 #include <QObject>
 #include <QPushButton>
 #include <QString>
-
-namespace
-{
-QString getLicenseHtml()
-{
-    return QString(
-        "<h3>%1</h3>"
-        "<p>Siftium Launcher is free software: you can redistribute it and/or "
-        "modify it under the terms of the GNU General Public License as "
-        "published by the Free Software Foundation, version 3.</p>"
-        "<p>This program is distributed in the hope that it will be useful, "
-        "but WITHOUT ANY WARRANTY; without even the implied warranty of "
-        "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU "
-        "General Public License for more details.</p>"
-        "<p>You should have received a copy of the GNU General Public License "
-        "along with this program. If not, see "
-        "<a href='https://www.gnu.org/licenses/gpl-3.0.html'>"
-        "https://www.gnu.org/licenses/gpl-3.0.html</a>.</p>"
-        "<p>Minecraft is a trademark of Mojang AB. Siftium Launcher is not "
-        "affiliated with Mojang or Microsoft.</p>")
-        .arg(QObject::tr("Siftium Launcher license"));
-}
-
-}  // namespace
 
 AboutDialog::AboutDialog(QWidget* parent)
     : QDialog(parent), ui(new Ui::AboutDialog)
@@ -77,7 +54,7 @@ AboutDialog::AboutDialog(QWidget* parent)
 
     setWindowTitle(tr("About %1").arg(launcherName));
 
-    QString lhtml = getLicenseHtml();
+    QString lhtml = AboutBridge::licenseHtml();
     ui->licenseText->setHtml(lhtml);
 
     ui->urlLabel->setOpenExternalLinks(true);

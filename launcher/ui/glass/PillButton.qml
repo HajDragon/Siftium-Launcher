@@ -1,41 +1,109 @@
 import QtQuick
 
-// Rounded button for use on top of glass. `accent` gives the Siftium
-// pink-to-teal gradient for the main action.
-Rectangle {
+// Liquid-glass button for use on top of glass. The pill bends the scene behind
+// it at the rim, lights its top and bottom edge and glows where the pointer is.
+// It leans toward the pointer, grows when pressed and springs back.
+// `accent` gives a darker glass for the main action.
+Item {
     id: button
     property alias text: label.text
     property bool accent: false
-    property bool danger: false // destructive action, e.g. Delete
+    property bool danger: false // destructive action; looks like any other button
     property bool pixel: true
     signal clicked()
 
+    // The scene the glass refracts: the item named "sky", found once.
+    property Item backdrop: null
+    property rect area: Qt.rect(0, 0, width, height)
+
     height: 40
     width: label.implicitWidth + 40
-    radius: height / 2
-    color: danger ? Qt.rgba(1, 0.4, 0.5, hover.hovered ? 0.32 : 0.16)
-                  : Qt.rgba(1, 1, 1, hover.hovered ? 0.20 : 0.10)
-    border.color: Qt.rgba(1, 1, 1, accent ? 0.55 : 0.28)
-    gradient: accent ? accentGradient : null
-    opacity: enabled ? (press.pressed ? 0.8 : 1) : 0.4
-    scale: press.pressed ? 0.97 : 1
-    Behavior on scale { NumberAnimation { duration: 90 } }
+    opacity: enabled ? 1 : 0.4
 
-    Gradient {
-        id: accentGradient
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0; color: hover.hovered ? "#ffa3d8" : "#ff8fcf" }
-        GradientStop { position: 1; color: hover.hovered ? "#4fd8cf" : "#33c9c0" }
+    property real glowAmount: press.pressed ? 1 : (hover.hovered ? 0.35 : 0)
+    Behavior on glowAmount { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+    property real px: width / 2
+    property real py: height / 2
+    property real lean: 0
+    property real leanY: 0
+
+    scale: press.pressed ? 1 + Math.min(0.12, 7 / Math.max(width, height)) : 1
+    Behavior on scale {
+        NumberAnimation {
+            duration: press.pressed ? 160 : 460
+            easing.type: press.pressed ? Easing.OutCubic : Easing.OutBack
+            easing.overshoot: 2.2
+        }
+    }
+    transform: Translate { x: button.lean; y: button.leanY }
+
+    function findSky(item) {
+        if (!item)
+            return null;
+        if (item.objectName === "sky")
+            return item;
+        const kids = item.children;
+        for (let i = 0; i < kids.length; ++i) {
+            const hit = findSky(kids[i]);
+            if (hit)
+                return hit;
+        }
+        return null;
+    }
+
+    function track() {
+        if (!backdrop && button.Window.window)
+            backdrop = findSky(button.Window.window.contentItem);
+        if (!backdrop || !visible)
+            return;
+        const p = button.mapToItem(backdrop, 0, 0);
+        if (p.x !== area.x || p.y !== area.y || width !== area.width || height !== area.height)
+            area = Qt.rect(p.x, p.y, width, height);
+    }
+
+    Connections {
+        target: button.Window.window
+        function onAfterAnimating() { button.track() }
+    }
+    Component.onCompleted: track()
+    Window.onWindowChanged: track()
+
+    ShaderEffectSource {
+        id: behind
+        sourceItem: button.backdrop
+        sourceRect: button.area
+        visible: false
+    }
+
+    ShaderEffect {
+        anchors.fill: parent
+        property var source: behind
+        property size size: Qt.size(button.width, button.height)
+        property real radius: button.height / 2
+        property real bevel: Math.min(button.height / 2, 16)
+        property real strength: 11
+        property real glow: button.glowAmount
+        property point glowPos: Qt.point(button.px, button.py)
+        property real hasSource: button.backdrop ? 1 : 0
+        property color tintA: button.accent ? Qt.rgba(0.04, 0.03, 0.09, 0.45) : Qt.rgba(1, 1, 1, 0.06)
+        property color tintB: button.accent ? Qt.rgba(0.04, 0.03, 0.09, 0.45) : Qt.rgba(1, 1, 1, 0.06)
+        fragmentShader: "button.frag.qsb"
     }
 
     Text {
         id: label
         anchors.centerIn: parent
-        color: button.accent ? "#1a1030" : "#f3e6ff"
+        color: theme.text
         font.family: button.pixel ? "minecrafter" : "Segoe UI Variable Text"
-        font.pixelSize: button.pixel ? 14 : 14
+        font.pixelSize: 14
         font.letterSpacing: button.pixel ? 1 : 0
     }
+
+    // The glow and the lean chase the pointer on springs.
+    SpringAnimation on px { spring: 3.2; damping: 0.4; to: hover.hovered ? hover.point.position.x : button.width / 2 }
+    SpringAnimation on py { spring: 3.2; damping: 0.4; to: hover.hovered ? hover.point.position.y : button.height / 2 }
+    SpringAnimation on lean { spring: 3.0; damping: 0.35; to: hover.hovered ? Math.max(-5, Math.min(5, (hover.point.position.x - button.width / 2) * 0.08)) : 0 }
+    SpringAnimation on leanY { spring: 3.0; damping: 0.35; to: hover.hovered ? Math.max(-3, Math.min(3, (hover.point.position.y - button.height / 2) * 0.1)) : 0 }
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { id: press; onTapped: button.clicked() }

@@ -108,8 +108,12 @@
 #include "ui/SettingsBridge.h"
 #include "ui/LauncherBridge.h"
 #include "ui/AccountsBridge.h"
+#include "ui/WallpaperBridge.h"
+#include "ui/AboutBridge.h"
+#include "ui/NewInstanceBridge.h"
 #include "ui/ServersBridge.h"
 #include <QQmlContext>
+#include <QQmlPropertyMap>
 #include <QQmlEngine>
 #include <QQuickView>
 #include "servers/ServerManager.h"
@@ -1363,6 +1367,12 @@ void MainWindow::setupGlassUi()
     quick->setResizeMode(QQuickView::SizeRootObjectToView);
     quick->engine()->addImageProvider("instanceicon", new InstanceIconProvider);
     quick->rootContext()->setContextProperty("launcher", m_launcher);
+    // Look of the glass UI in one place: change these to restyle all text.
+    auto theme = new QQmlPropertyMap(this);
+    theme->insert("text", QColor("#ffffff"));         // main text colour
+    theme->insert("textDim", QColor(255, 255, 255, 204)); // secondary text
+    theme->insert("menuBoost", 4);                    // extra px for menu entries
+    quick->rootContext()->setContextProperty("theme", theme);
     auto editor = new EditorBridge(this);
     quick->engine()->addImageProvider("editor", new EditorImageProvider(editor));
     quick->rootContext()->setContextProperty("editor", editor);
@@ -1372,6 +1382,30 @@ void MainWindow::setupGlassUi()
     quick->engine()->addImageProvider("accountface",
                                       new AccountFaceProvider(accountsBridge));
     quick->rootContext()->setContextProperty("accounts", accountsBridge);
+    quick->rootContext()->setContextProperty("about", new AboutBridge(this));
+    m_newInstance = new NewInstanceBridge(this);
+    quick->rootContext()->setContextProperty("newInstance", m_newInstance);
+    quick->engine()->addImageProvider("packlogo",
+                                      new PackLogoProvider(m_newInstance));
+    connect(m_newInstance, &NewInstanceBridge::created, this,
+            [this](InstanceTask* task, const QString& group) {
+                APPLICATION->settings()->set("LastUsedGroupForNewInstance",
+                                             group);
+                m_launcher->setPage("library");
+                instanceFromInstanceTask(task);
+            });
+    connect(m_newInstance, &NewInstanceBridge::closed, this, [this]() {
+        if (m_launcher->page() == "newinstance")
+            m_launcher->setPage("library");
+    });
+    connect(m_newInstance, &NewInstanceBridge::classicRequested, this,
+            [this](const QString& group, const QString& url) {
+                m_launcher->setPage("library");
+                addInstanceClassic(group, url);
+            });
+    quick->rootContext()->setContextProperty(
+        "wallpaper", new WallpaperBridge(APPLICATION->settings(),
+                                         APPLICATION->root(), this));
     m_settingsForm = new SettingsBridge(this);
     quick->rootContext()->setContextProperty("settingsForm", m_settingsForm);
     quick->setSource(QUrl("qrc:/glass/MainView.qml"));
@@ -2241,6 +2275,19 @@ void MainWindow::addInstance(QString url)
                         .toString();
     }
 
+    if (m_newInstance)
+    {
+        // The glass New instance page (it keeps the classic dialog hidden).
+        m_newInstance->open(groupName, url);
+        m_launcher->setPage("newinstance");
+        return;
+    }
+    addInstanceClassic(groupName, url);
+}
+
+void MainWindow::addInstanceClassic(const QString& groupName,
+                                    const QString& url)
+{
     NewInstanceDialog newInstDlg(groupName, url, this);
     if (!newInstDlg.exec())
     {
