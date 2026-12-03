@@ -46,7 +46,7 @@ static const QString CLI = "playit.exe";
 static const QString NEW_TUNNEL =
     "https://playit.gg/account/setup/new-tunnel?agent_id=%1";
 // Our own pipe, so we never talk to a system-wide playit service.
-static const QString SOCKET = R"(\\.\pipe\siftium-playitd)";
+static const QString PLAYIT_SOCKET = R"(\\.\pipe\siftium-playitd)";
 
 PlayitManager::PlayitManager(QObject* parent) : QObject(parent)
 {
@@ -190,7 +190,7 @@ void PlayitManager::startAgent()
     m_agent->setStandardErrorFile(FS::PathCombine(dir(), "playitd-err.log"));
     connect(m_agent, &QProcess::finished, m_agent, &QObject::deleteLater);
     m_agent->start(FS::PathCombine(dir(), DAEMON),
-                   {"--secret-path", secretPath(), "--socket-path", SOCKET,
+                   {"--secret-path", secretPath(), "--socket-path", PLAYIT_SOCKET,
                     "--log-path", FS::PathCombine(dir(), "playitd.log")});
 }
 
@@ -386,7 +386,7 @@ void PlayitLinkTask::executeTask()
                            if (m_setup)
                                m_setup->start(
                                    FS::PathCombine(m_playit->dir(), CLI),
-                                   {"--socket-path", SOCKET, "setup"});
+                                   {"--socket-path", PLAYIT_SOCKET, "setup"});
                        });
 }
 
