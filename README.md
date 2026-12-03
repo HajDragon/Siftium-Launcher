@@ -31,9 +31,10 @@ also create, run and share Minecraft servers.
 
 <p align="center">
 <img src="./docs/media/screenshot-library.png" alt="Library" width="49%"/>
-<img src="./docs/media/screenshot-instance.png" alt="Instance editor" width="49%"/>
+<img src="./docs/media/screenshot-instance.png" alt="New instance" width="49%"/>
 <img src="./docs/media/screenshot-servers.png" alt="Servers" width="49%"/>
 <img src="./docs/media/screenshot-settings.png" alt="Settings" width="49%"/>
+<img src="./docs/media/screenshot-accounts.png" alt="Accounts" width="49%"/>
 </p>
 
 # Installation
