@@ -68,11 +68,9 @@ Item {
                 y: 18
                 spacing: 8
 
-                Image {
+                SpinnerLogo {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    source: "assets/siftium-spinner.svg"
-                    sourceSize: Qt.size(64, 64)
-                    width: 64; height: 64
+                    width: 84; height: 73
                 }
                 Item { width: 1; height: 14 }
 

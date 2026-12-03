@@ -1133,7 +1133,9 @@ qt_add_resources(Launcher_logic "glass_ui"
         ui/glass/Glass.qml
         ui/glass/Chip.qml
         ui/glass/PillButton.qml
+        ui/glass/SpinnerLogo.qml
         ui/glass/assets/siftium-spinner.svg
+        ui/glass/assets/siftium-logo-sheet.png
 )
 # Siftium branding used before the main resources are initialized (splash).
 qt_add_resources(Launcher_logic "siftium_branding"
