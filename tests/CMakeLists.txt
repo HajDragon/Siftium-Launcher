@@ -4,6 +4,8 @@ function(add_test_wrapper name)
     add_executable(${name}_test ${name}_test.cpp)
     target_link_libraries(${name}_test PRIVATE Launcher_logic Qt6::Test)
     add_test(NAME ${name} COMMAND ${name}_test)
+    # The QtTest mains that create a QApplication need a platform plugin; CI has no display.
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endfunction()
 
 add_test_wrapper(FileSystem)
