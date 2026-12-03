@@ -16,6 +16,7 @@
  */
 
 #include "ServersBridge.h"
+#include "servers/Tailscale.h"
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -37,6 +38,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QProcess>
 #include <QPushButton>
 
 #include "Application.h"
@@ -117,6 +119,7 @@ QVariantList ServersBridge::list() const
             {"port", m_manager->port(name)},
             {"running", m_manager->isRunning(name)},
             {"shared", m_manager->sharesOnline(name)},
+            {"tailscale", m_manager->sharesOnTailscale(name)},
             {"address", m_manager->publicAddress(name)},
             {"players", m_manager->players(name)},
             {"maxPlayers", maxPlayers},
@@ -209,6 +212,45 @@ void ServersBridge::linkAgain()
                "its public address."));
     else if (!error.isEmpty())
         QMessageBox::warning(m_parent, tr("Share online"), error);
+}
+
+void ServersBridge::setTailscale(const QString& name, bool share)
+{
+    m_manager->setSharesOnTailscale(name, share);
+    emit listChanged();
+    if (share)
+        refreshTailscale();
+}
+
+void ServersBridge::refreshTailscale()
+{
+    auto exe = Tailscale::executable();
+    if (exe.isEmpty())
+    {
+        m_tailscale = {{"state", "missing"}};
+        emit tailscaleChanged();
+        return;
+    }
+    auto process = new QProcess(this);
+    connect(process, &QProcess::finished, this, [this, process] {
+        process->deleteLater();
+        auto status = Tailscale::parseStatus(process->readAllStandardOutput());
+        static const char* states[] = {"missing", "notRunning", "needsLogin",
+                                       "ready"};
+        m_tailscale = {{"state", states[int(status.state)]},
+                       {"ip", status.ip},
+                       {"dnsName", status.dnsName}};
+        emit tailscaleChanged();
+    });
+    connect(process, &QProcess::errorOccurred, this,
+            [this, process](QProcess::ProcessError error) {
+                if (error != QProcess::FailedToStart)
+                    return;
+                process->deleteLater();
+                m_tailscale = {{"state", "missing"}};
+                emit tailscaleChanged();
+            });
+    process->start(exe, {"status", "--json"});
 }
 
 QVariantList ServersBridge::properties(const QString& name) const

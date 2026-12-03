@@ -286,6 +286,8 @@ set(MINECRAFT_SOURCES
     servers/ServerManager.h
     servers/PlayitManager.cpp
     servers/PlayitManager.h
+    servers/Tailscale.cpp
+    servers/Tailscale.h
     minecraft/launch/AutoJava.h
 
     minecraft/GradleSpecifier.h

@@ -29,7 +29,7 @@ Item {
     function info(name) {
         for (const s of servers.list)
             if (s.name === name) return s;
-        return { name: "", version: "", port: 0, running: false, shared: false, address: "", players: 0, maxPlayers: 20, startedAt: 0 };
+        return { name: "", version: "", port: 0, running: false, shared: false, tailscale: false, address: "", players: 0, maxPlayers: 20, startedAt: 0 };
     }
     readonly property var sel: { servers.list; return info(current) }
     function uptime(startedAt) {
@@ -629,13 +629,18 @@ Item {
                     }
                 }
 
-                // Share (playit.gg).
-                Item {
+                // Share (playit.gg, Tailscale).
+                Flickable {
                     anchors.fill: parent
                     anchors.margins: 28
                     visible: win.tab === 2
+                    onVisibleChanged: if (visible) servers.refreshTailscale()
+                    clip: true
+                    contentHeight: shareColumn.height
+                    boundsBehavior: Flickable.StopAtBounds
 
                     Column {
+                        id: shareColumn
                         width: Math.min(parent.width, 680)
                         spacing: 18
 
@@ -694,6 +699,88 @@ Item {
                                 text: "Use this if sharing stopped working or to switch playit.gg accounts."
                                 color: win.dim; font.family: win.sans; font.pixelSize: 13
                             }
+                        }
+
+                        // Tailscale: only shows the tailnet address; the server already listens on it.
+                        Row {
+                            spacing: 16
+                            Rectangle {
+                                width: 64; height: 34; radius: 17
+                                color: win.sel.tailscale ? Qt.rgba(0.2, 0.79, 0.75, 0.55) : Qt.rgba(1, 1, 1, 0.12)
+                                border.color: Qt.rgba(1, 1, 1, 0.35)
+                                Rectangle {
+                                    width: 26; height: 26; radius: 13
+                                    y: 4
+                                    x: win.sel.tailscale ? parent.width - width - 4 : 4
+                                    color: "white"
+                                    Behavior on x { SpringAnimation { spring: 4; damping: 0.35 } }
+                                }
+                                TapHandler { onTapped: servers.setTailscale(win.current, !win.sel.tailscale) }
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                Accessible.role: Accessible.CheckBox
+                                Accessible.name: "Share on Tailscale"
+                                Accessible.checked: win.sel.tailscale
+                            }
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                Text { text: "TAILSCALE"; color: "white"; font.family: win.pixel; font.pixelSize: 18; font.letterSpacing: 2 }
+                                Text { text: "Trusted friends with Tailscale join on your private tailnet address. Nothing is public."; color: win.dim; font.family: win.sans; font.pixelSize: 14 }
+                            }
+                        }
+
+                        Rectangle {
+                            id: tsCard
+                            visible: win.sel.tailscale
+                            readonly property string tsState: servers.tailscale.state
+                            readonly property string address: tsState === "ready" ? servers.tailscale.ip + ":" + win.sel.port : ""
+                            width: parent.width
+                            height: 96
+                            radius: 24
+                            color: Qt.rgba(0.2, 0.79, 0.75, 0.10)
+                            border.color: Qt.rgba(0.2, 0.79, 0.75, 0.40)
+                            Column {
+                                x: 22; anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - 44 - tsButton.width
+                                spacing: 4
+                                Text { text: "TAILNET ADDRESS"; color: win.tealLight; font.family: win.pixel; font.pixelSize: 11; font.letterSpacing: 2 }
+                                Text {
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: tsCard.address !== "" ? tsCard.address
+                                        : tsCard.tsState === "missing" ? "Tailscale isn't installed. Install it from tailscale.com and sign in."
+                                        : tsCard.tsState === "notRunning" ? "Tailscale isn't running. Start it, then check again."
+                                        : tsCard.tsState === "needsLogin" ? "Tailscale isn't signed in. Sign in from the Tailscale app."
+                                        : "Checking Tailscale..."
+                                    color: "white"; font.family: win.sans; font.pixelSize: tsCard.address !== "" ? 22 : 16
+                                    font.weight: Font.DemiBold
+                                }
+                                Text {
+                                    visible: tsCard.address !== "" && servers.tailscale.dnsName !== ""
+                                    text: servers.tailscale.dnsName + ":" + win.sel.port
+                                    color: win.dim; font.family: win.sans; font.pixelSize: 13
+                                }
+                            }
+                            PillButton {
+                                id: tsButton
+                                anchors.right: parent.right
+                                anchors.rightMargin: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                property bool copied: false
+                                text: tsCard.address === "" ? "CHECK AGAIN" : copied ? "COPIED" : "COPY"
+                                onClicked: {
+                                    if (tsCard.address === "") { servers.refreshTailscale(); return }
+                                    servers.copy(tsCard.address); copied = true; tsCopiedTimer.restart()
+                                }
+                                Timer { id: tsCopiedTimer; interval: 1600; onTriggered: tsButton.copied = false }
+                            }
+                        }
+
+                        Text {
+                            visible: win.sel.tailscale
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            text: "Friends need Tailscale too, and this PC shared with them from the Tailscale admin console."
+                            color: win.dim; font.family: win.sans; font.pixelSize: 13
                         }
                     }
                 }
