@@ -70,7 +70,7 @@ Item {
 
                 SpinnerLogo {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: 84; height: 73
+                    width: 88; height: 84
                 }
                 Item { width: 1; height: 14 }
 

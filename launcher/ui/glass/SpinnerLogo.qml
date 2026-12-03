@@ -7,7 +7,7 @@ Item {
     readonly property int frames: 40
     readonly property int cols: 8
     property int frame: 0
-    implicitWidth: 150; implicitHeight: 130
+    implicitWidth: 160; implicitHeight: 152
 
     Item {
         anchors.fill: parent
