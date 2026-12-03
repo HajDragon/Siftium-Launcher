@@ -13,8 +13,8 @@ Item {
     readonly property color pink: "#ff8fcf"
     readonly property color teal: "#33c9c0"
     readonly property color tealLight: "#9ff3e6"
-    readonly property color lav: "#f3e6ff"
-    readonly property color dim: "#b9adcf"
+    readonly property color lav: theme.text
+    readonly property color dim: theme.textDim
     readonly property string sans: "Segoe UI Variable Text"
     readonly property string mono: "Cascadia Mono"
 
@@ -381,7 +381,7 @@ Item {
                 selectByMouse: true
                 wrapMode: TextEdit.WrapAnywhere
                 text: editor.kind === "text" ? editor.text : ""
-                color: "#e9e3f5"
+                color: theme.text
                 font.family: view.mono; font.pixelSize: 12
                 onTextChanged: if (logFlick.follow) Qt.callLater(() => logFlick.contentY = Math.max(0, logFlick.contentHeight - logFlick.height))
             }

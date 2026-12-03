@@ -10,14 +10,14 @@ Item {
     readonly property color pink: "#ff8fcf"
     readonly property color teal: "#33c9c0"
     readonly property color tealLight: "#9ff3e6"
-    readonly property color lav: "#f3e6ff"
-    readonly property color dim: "#b9adcf"
+    readonly property color lav: theme.text
+    readonly property color dim: theme.textDim
     readonly property color night: "#1a1030"
     readonly property string sans: "Segoe UI Variable Text"
     readonly property string pixel: pixelLoader.status === FontLoader.Ready ? pixelLoader.font.family : sans
     FontLoader { id: pixelLoader; source: servers.pixelFont }
 
-    readonly property int railWidth: 96
+    readonly property int railWidth: 112
     readonly property int panelWidth: 340
     readonly property bool hasSelection: selectedInfo.id !== undefined
 
@@ -49,6 +49,7 @@ Item {
 
         Sky {
             id: sky
+            objectName: "sky"
             anchors.fill: parent
         }
 
@@ -81,13 +82,13 @@ Item {
                         { label: "SERVERS", glyph: "◈", page: "servers" },
                         { label: "SETTINGS", glyph: "⚙", page: "settings" },
                         { label: "ACCOUNTS", glyph: "☺", page: "accounts" },
-                        { label: "ABOUT", glyph: "ⓘ", action: "actionAbout" }
+                        { label: "ABOUT", glyph: "ⓘ", page: "about" }
                     ]
                     delegate: Rectangle {
                         required property var modelData
                         readonly property bool active: modelData.page !== undefined
                             && (launcher.page === modelData.page || (modelData.page === "library" && launcher.page === "instance"))
-                        width: 76; height: 70
+                        width: 90; height: 76
                         radius: 22
                         color: active ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, navHover.hovered ? 0.08 : 0)
                         border.color: active ? Qt.rgba(1, 1, 1, 0.35) : "transparent"
@@ -105,7 +106,7 @@ Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.label
                                 color: active ? "white" : root.dim
-                                font.family: root.pixel; font.pixelSize: 9; font.letterSpacing: 1
+                                font.family: root.pixel; font.pixelSize: 9 + theme.menuBoost; font.letterSpacing: 1
                             }
                         }
                         HoverHandler { id: navHover; cursorShape: Qt.PointingHandCursor }
@@ -143,19 +144,15 @@ Item {
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 52; height: 52; radius: 26
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: root.pink }
-                        GradientStop { position: 1; color: root.teal }
-                    }
-                    border.color: Qt.rgba(1, 1, 1, 0.5)
+                    color: Qt.rgba(1, 1, 1, accountHover.hovered ? 0.18 : 0.10)
+                    border.color: Qt.rgba(1, 1, 1, 0.35)
                     Text {
                         anchors.centerIn: parent
                         text: launcher.account ? launcher.account.charAt(0).toUpperCase() : "+"
-                        color: root.night
+                        color: theme.text
                         font.family: root.sans; font.pixelSize: 22; font.bold: true
                     }
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    HoverHandler { id: accountHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
                         onTapped: {
                             if (launcher.page === "settings" && !settingsForm.close())
@@ -229,7 +226,7 @@ Item {
                             Accessible.name: "Search instances"
                         }
                     }
-                    PillButton { text: "IMPORT"; onClicked: launcher.trigger("actionAddInstance") }
+                    PillButton { text: "IMPORT"; onClicked: { launcher.trigger("actionAddInstance"); newInstance.selectSource("import") } }
                     PillButton { accent: true; text: "+  NEW INSTANCE"; onClicked: launcher.trigger("actionAddInstance") }
                 }
             }
@@ -239,12 +236,13 @@ Item {
                 y: header.height + 16
                 width: header.width
                 height: parent.height - y
-                contentHeight: groupsColumn.height + 24
+                contentHeight: groupsColumn.y + groupsColumn.height + 24
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
                 Column {
                     id: groupsColumn
+                    y: 8 // room for a hovered card to lift without being clipped
                     width: parent.width
                     spacing: 18
 
@@ -483,6 +481,28 @@ Item {
             active: launcher.page === "accounts"
             visible: active
             source: "AccountsView.qml"
+        }
+
+        // ---------- about ----------
+        Loader {
+            x: rail.x + rail.width
+            y: 0
+            width: root.width - x
+            height: root.height
+            active: launcher.page === "about"
+            visible: active
+            source: "AboutView.qml"
+        }
+
+        // ---------- new instance ----------
+        Loader {
+            x: rail.x + rail.width
+            y: 0
+            width: root.width - x
+            height: root.height
+            active: launcher.page === "newinstance"
+            visible: active
+            source: "NewInstanceView.qml"
         }
     }
 

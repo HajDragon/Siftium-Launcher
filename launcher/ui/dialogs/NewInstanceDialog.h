@@ -82,6 +82,20 @@ public:
     QString instGroup() const;
     QString iconKey() const;
 
+    // Used by the glass New instance page (ui/NewInstanceBridge).
+    PageContainer* container() const { return m_container; }
+    QList<BasePage*> pages() const { return m_pages; }
+    QString placeholderName() const;
+    bool canCreate() const;
+    QStringList groupNames() const;
+    void setInstName(const QString& name);
+    void setInstGroup(const QString& group);
+    void setIconKey(const QString& key);
+
+signals:
+    /** Name, group, icon or the suggested pack changed. */
+    void stateChanged();
+
 public slots:
     void accept() override;
     void reject() override;
@@ -97,6 +111,7 @@ private:
 
     QString InstIconKey;
     ImportPage* importPage = nullptr;
+    QList<BasePage*> m_pages;
     std::unique_ptr<InstanceTask> creationTask;
 
     bool importIcon = false;

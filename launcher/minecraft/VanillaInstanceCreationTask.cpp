@@ -3,7 +3,14 @@
 #include <memory>
 #include <utility>
 
+#include <QCryptographicHash>
+#include <QEventLoop>
+
+#include "Application.h"
 #include "FileSystem.h"
+#include "net/ChecksumValidator.h"
+#include "net/Download.h"
+#include "net/NetJob.h"
 #include "minecraft/MinecraftInstance.h"
 #include "minecraft/PackProfile.h"
 #include "settings/INISettingsObject.h"
@@ -43,6 +50,34 @@ bool VanillaCreationTask::createInstance()
     }
     instance_settings->resumeSave();
 
+    return m_mods.isEmpty() || downloadMods();
+}
+
+bool VanillaCreationTask::downloadMods()
+{
+    setStatus(tr("Downloading mods..."));
+    NetJob::Ptr job{new NetJob(tr("Mod download"), APPLICATION->network())};
+    for (const auto& mod : std::as_const(m_mods))
+    {
+        auto path = FS::PathCombine(m_stagingPath, ".minecraft", "mods", mod.filename);
+        auto download = Net::Download::makeFile(QUrl(mod.url), path);
+        download->addValidator(
+            new Net::ChecksumValidator(QCryptographicHash::Sha512, mod.sha512));
+        job->addNetAction(download);
+    }
+
+    QEventLoop loop;
+    connect(job.get(), &NetJob::finished, &loop, &QEventLoop::quit);
+    connect(job.get(), &NetJob::progress, this, &Task::setProgress);
+    connect(this, &Task::aborted, &loop, &QEventLoop::quit);
+    job->start();
+    loop.exec();
+
+    if (!job->wasSuccessful())
+    {
+        setError(job->failReason());
+        return false;
+    }
     return true;
 }
 

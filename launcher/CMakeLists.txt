@@ -493,6 +493,8 @@ set(API_SOURCES
 
     modplatform/flame/FlameAPI.h
     modplatform/flame/FlameAPI.cpp
+    modplatform/modrinth/PerformanceMods.h
+    modplatform/modrinth/PerformanceMods.cpp
     modplatform/modrinth/ModrinthAPI.h
     modplatform/modrinth/ModrinthAPI.cpp
     modplatform/modrinth/ModrinthSource.h
@@ -834,6 +836,9 @@ SET(LAUNCHER_SOURCES
     # GUI - dialogs
     ui/dialogs/AboutDialog.cpp
     ui/AccountsBridge.cpp
+    ui/WallpaperBridge.cpp
+    ui/AboutBridge.cpp
+    ui/NewInstanceBridge.cpp
     ui/ServersBridge.cpp
     ui/LauncherBridge.cpp
     ui/EditorBridge.cpp
@@ -846,6 +851,9 @@ SET(LAUNCHER_SOURCES
     ui/SplashScreen.cpp
     ui/SplashScreen.h
     ui/AccountsBridge.h
+    ui/WallpaperBridge.h
+    ui/AboutBridge.h
+    ui/NewInstanceBridge.h
     ui/ServersBridge.h
     ui/dialogs/AboutDialog.h
     ui/dialogs/ProfileSelectDialog.cpp
@@ -1119,6 +1127,9 @@ qt_add_resources(Launcher_logic "glass_ui"
         ui/glass/AccountsView.qml
         ui/glass/ServersView.qml
         ui/glass/Sky.qml
+        ui/glass/BackdropView.qml
+        ui/glass/AboutView.qml
+        ui/glass/NewInstanceView.qml
         ui/glass/Glass.qml
         ui/glass/Chip.qml
         ui/glass/PillButton.qml
@@ -1132,10 +1143,56 @@ qt_add_resources(Launcher_logic "siftium_branding"
           resources/siftium/server-on.mp3
           resources/siftium/server-off.mp3
 )
+# Bundled calm wallpapers for the glass backdrop (see wallpapers/CREDITS.md).
+qt_add_resources(Launcher_logic "wallpapers"
+    PREFIX "/wallpapers"
+    BASE resources/wallpapers
+    FILES resources/wallpapers/wallpapers.json
+          resources/wallpapers/blue-hills-thumb.webp
+          resources/wallpapers/blue-hills.webp
+          resources/wallpapers/blue-ridges-thumb.webp
+          resources/wallpapers/blue-ridges.webp
+          resources/wallpapers/calm-horizon-thumb.webp
+          resources/wallpapers/calm-horizon.webp
+          resources/wallpapers/deep-blue-glow-thumb.webp
+          resources/wallpapers/deep-blue-glow.webp
+          resources/wallpapers/dusk-sea-thumb.webp
+          resources/wallpapers/dusk-sea.webp
+          resources/wallpapers/mauve-haze-thumb.webp
+          resources/wallpapers/mauve-haze.webp
+          resources/wallpapers/misty-lake-thumb.webp
+          resources/wallpapers/misty-lake.webp
+          resources/wallpapers/misty-pines-thumb.webp
+          resources/wallpapers/misty-pines.webp
+          resources/wallpapers/pale-fog-thumb.webp
+          resources/wallpapers/pale-fog.webp
+          resources/wallpapers/pastel-clouds-thumb.webp
+          resources/wallpapers/pastel-clouds.webp
+          resources/wallpapers/peach-and-sage-thumb.webp
+          resources/wallpapers/peach-and-sage.webp
+          resources/wallpapers/peach-haze-thumb.webp
+          resources/wallpapers/peach-haze.webp
+          resources/wallpapers/quiet-pier-thumb.webp
+          resources/wallpapers/quiet-pier.webp
+          resources/wallpapers/rose-moonrise-thumb.webp
+          resources/wallpapers/rose-moonrise.webp
+          resources/wallpapers/soft-shore-thumb.webp
+          resources/wallpapers/soft-shore.webp
+          resources/wallpapers/soft-sky-thumb.webp
+          resources/wallpapers/soft-sky.webp
+          resources/wallpapers/sunrise-ridge-thumb.webp
+          resources/wallpapers/sunrise-ridge.webp
+          resources/wallpapers/teal-fog-thumb.webp
+          resources/wallpapers/teal-fog.webp
+          resources/wallpapers/twilight-thumb.webp
+          resources/wallpapers/twilight.webp
+          resources/wallpapers/violet-ridges-thumb.webp
+          resources/wallpapers/violet-ridges.webp
+)
 qt_add_shaders(Launcher_logic "glass_shaders"
     PREFIX "/glass"
     BASE ui/glass
-    FILES ui/glass/glass.frag
+    FILES ui/glass/glass.frag ui/glass/button.frag
 )
 target_link_libraries(Launcher_logic PUBLIC
     QuaZip::QuaZip

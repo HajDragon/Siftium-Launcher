@@ -8,8 +8,8 @@ Item {
 
     readonly property color pink: "#ff8fcf"
     readonly property color teal: "#33c9c0"
-    readonly property color lav: "#f3e6ff"
-    readonly property color dim: "#b9adcf"
+    readonly property color lav: theme.text
+    readonly property color dim: theme.textDim
     readonly property string sans: "Segoe UI Variable Text"
     readonly property string pixel: pixelLoader.status === FontLoader.Ready ? pixelLoader.font.family : sans
     FontLoader { id: pixelLoader; source: servers.pixelFont }

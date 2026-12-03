@@ -10,12 +10,14 @@ Item {
     required property Item backdrop
     required property string pixel
     property bool showRail: true
+    // The glass-only Backdrop page (not one of settingsForm.pages).
+    property bool backdropOpen: false
 
     readonly property color pink: "#ff8fcf"
     readonly property color teal: "#33c9c0"
     readonly property color tealLight: "#9ff3e6"
-    readonly property color lav: "#f3e6ff"
-    readonly property color dim: "#b9adcf"
+    readonly property color lav: theme.text
+    readonly property color dim: theme.textDim
     readonly property string sans: "Segoe UI Variable Text"
 
     readonly property string pageName: {
@@ -73,10 +75,30 @@ Item {
             clip: true
             spacing: 4
             model: settingsForm.pages
+            footer: Rectangle {
+                width: ListView.view.width
+                height: 46 + 4
+                color: "transparent"
+                Rectangle {
+                    y: 4; width: parent.width; height: 46; radius: 16
+                    color: view.backdropOpen ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, backdropHover.hovered ? 0.07 : 0)
+                    border.color: view.backdropOpen ? Qt.rgba(1, 1, 1, 0.32) : "transparent"
+                    Text {
+                        x: 16; anchors.verticalCenter: parent.verticalCenter
+                        text: "BACKDROP"
+                        color: view.backdropOpen ? "white" : view.dim
+                        font.family: view.pixel; font.pixelSize: 12 + theme.menuBoost; font.letterSpacing: 1
+                    }
+                    HoverHandler { id: backdropHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: { view.forceActiveFocus(); view.backdropOpen = true } }
+                    Accessible.role: Accessible.PageTab
+                    Accessible.name: "Backdrop"
+                }
+            }
             delegate: Rectangle {
                 id: entry
                 required property var modelData
-                readonly property bool active: modelData.id === settingsForm.current
+                readonly property bool active: modelData.id === settingsForm.current && !view.backdropOpen
                 width: ListView.view.width
                 height: 46
                 radius: 16
@@ -88,11 +110,11 @@ Item {
                     text: view.pixelSafe(entry.modelData.name) ? entry.modelData.name.toUpperCase() : entry.modelData.name
                     color: entry.active ? "white" : view.dim
                     font.family: view.pixelSafe(entry.modelData.name) ? view.pixel : view.sans
-                    font.pixelSize: view.pixelSafe(entry.modelData.name) ? 12 : 14
+                    font.pixelSize: view.pixelSafe(entry.modelData.name) ? 12 + theme.menuBoost : 14 + theme.menuBoost
                     font.letterSpacing: view.pixelSafe(entry.modelData.name) ? 1 : 0
                 }
                 HoverHandler { id: entryHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { view.forceActiveFocus(); settingsForm.select(entry.modelData.id) } }
+                TapHandler { onTapped: { view.forceActiveFocus(); view.backdropOpen = false; settingsForm.select(entry.modelData.id) } }
                 Accessible.role: Accessible.PageTab
                 Accessible.name: entry.modelData.name
             }
@@ -117,13 +139,14 @@ Item {
             height: 44
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: view.pixelSafe(view.pageName) ? view.pageName.toUpperCase() : view.pageName
+                text: view.backdropOpen ? "BACKDROP" : view.pixelSafe(view.pageName) ? view.pageName.toUpperCase() : view.pageName
                 color: "white"
-                font.family: view.pixelSafe(view.pageName) ? view.pixel : view.sans
-                font.pixelSize: 20; font.letterSpacing: view.pixelSafe(view.pageName) ? 2 : 0
+                font.family: view.backdropOpen || view.pixelSafe(view.pageName) ? view.pixel : view.sans
+                font.pixelSize: 20; font.letterSpacing: view.backdropOpen || view.pixelSafe(view.pageName) ? 2 : 0
             }
             Text {
                 id: savedNote
+                visible: !view.backdropOpen
                 anchors.right: saveButton.left
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
@@ -136,6 +159,7 @@ Item {
             }
             PillButton {
                 id: saveButton
+                visible: !view.backdropOpen
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 accent: true
@@ -144,8 +168,18 @@ Item {
             }
         }
 
+        BackdropView {
+            visible: view.backdropOpen
+            x: 18
+            y: header.y + header.height + 14
+            width: parent.width - 36
+            height: parent.height - y - 18
+            sans: view.sans
+        }
+
         Flickable {
             id: scroller
+            visible: !view.backdropOpen
             x: 18
             y: header.y + header.height + 14
             width: parent.width - 36
@@ -269,7 +303,7 @@ Item {
         }
 
         Text {
-            visible: settingsForm.open && settingsForm.form.length === 0
+            visible: !view.backdropOpen && settingsForm.open && settingsForm.form.length === 0
             anchors.centerIn: parent
             text: "Nothing to change on this page."
             color: view.dim; font.family: view.sans; font.pixelSize: 15

@@ -11,8 +11,8 @@ Item {
     readonly property color pink: "#ff8fcf"
     readonly property color teal: "#33c9c0"
     readonly property color tealLight: "#9ff3e6"
-    readonly property color lav: "#f3e6ff"
-    readonly property color dim: "#b9adcf"
+    readonly property color lav: theme.text
+    readonly property color dim: theme.textDim
     readonly property color night: "#1a1030"
     // Minecrafter has letters and digits only: text with punctuation uses
     // `sans`, logs use `mono` so they stay readable when small.

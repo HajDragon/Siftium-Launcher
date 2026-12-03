@@ -1,10 +1,12 @@
 import QtQuick
 import QtQuick.Effects
 
-// The Siftium night sky behind the liquid glass: gradient, drifting brand
-// glows, twinkling sparkles and the floating mascot.
+// The backdrop behind the liquid glass: the Siftium night sky (gradient,
+// drifting brand glows, twinkling sparkles, floating mascot) or, when the user
+// picked one in Settings, a wallpaper image (`wallpaper` bridge) with dim/blur.
 Item {
     id: sky
+    readonly property bool night: wallpaper.source === ""
 
     Rectangle {
         anchors.fill: parent
@@ -15,9 +17,28 @@ Item {
         }
     }
 
-    Item {
+    Image {
+        id: photo
+        visible: !sky.night
         anchors.fill: parent
-        layer.enabled: true
+        source: wallpaper.source
+        asynchronous: true
+        fillMode: Image.PreserveAspectCrop
+        sourceSize.width: Math.max(1, Math.round(sky.width))
+        layer.enabled: wallpaper.blur > 0
+        layer.effect: MultiEffect { blurEnabled: true; blur: wallpaper.blur; blurMax: 48; autoPaddingEnabled: false }
+    }
+    Rectangle {
+        visible: !sky.night
+        anchors.fill: parent
+        color: "black"
+        opacity: wallpaper.dim
+    }
+
+    Item {
+        visible: sky.night
+        anchors.fill: parent
+        layer.enabled: sky.night
         layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 64 }
         Repeater {
             model: [
@@ -47,7 +68,7 @@ Item {
     }
 
     Repeater {
-        model: 26
+        model: sky.night ? 26 : 0
         delegate: Text {
             required property int index
             readonly property real seed: Math.abs(Math.sin(index * 12.9898) * 43758.5453) % 1
@@ -67,6 +88,7 @@ Item {
     }
 
     Image {
+        visible: sky.night
         source: "assets/siftium-spinner.svg"
         sourceSize: Qt.size(560, 560)
         width: 560; height: 560

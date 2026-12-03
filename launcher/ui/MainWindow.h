@@ -68,6 +68,7 @@ class InstanceTask;
 
 class ServerManager;
 class LauncherBridge;
+class NewInstanceBridge;
 class SettingsBridge;
 
 class MainWindow : public QMainWindow
@@ -246,6 +247,7 @@ private:
     void retranslateUi();
 
     void addInstance(QString url = QString());
+    void addInstanceClassic(const QString& group, const QString& url);
     void activateInstance(InstancePtr instance);
     void setCatBackground(bool enabled);
     void updateInstanceToolIcon(QString new_icon);
@@ -286,6 +288,7 @@ private:
     ServerManager* m_servers = nullptr;
     LauncherBridge* m_launcher = nullptr;
     SettingsBridge* m_settingsForm = nullptr;
+    NewInstanceBridge* m_newInstance = nullptr;
 
     InstancePtr m_selectedInstance;
     QString m_currentInstIcon;
