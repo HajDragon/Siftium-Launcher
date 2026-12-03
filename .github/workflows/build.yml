@@ -31,6 +31,8 @@ jobs:
 
   codeql:
     uses: ./.github/workflows/codeql.yml
+    # full extra build + tests: only for pushes to branches (main), not PRs or release tags
+    if: github.event_name == 'push' && github.ref_type == 'branch'
     permissions:
       actions: read
       contents: read
