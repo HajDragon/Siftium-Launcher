@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ *  Siftium Launcher
+ *  Copyright (c) 2022 flowln <flowlnlnln@gmail.com>
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, version 3.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "ModrinthPackIndex.h"
+#include "ModrinthAPI.h"
+
+#include "Json.h"
+#include "minecraft/MinecraftInstance.h"
+#include "minecraft/PackProfile.h"
+
+#include <QObject>
+#include <QVector>
+
+#include <algorithm>
+#include <utility>
+
+static ModrinthAPI modrinthIndexApi;
+static ModPlatform::ProviderCapabilities ModrinthIndexProviderCaps;
+
+namespace
+{
+
+bool isNewerModrinthVersion(const ModPlatform::IndexedVersion& a,
+                            const ModPlatform::IndexedVersion& b)
+{
+    // dates are in RFC 3339 format
+    return a.date > b.date;
+}
+
+}  // namespace
+
+void Modrinth::loadIndexedPack(ModPlatform::IndexedPack& pack, QJsonObject& obj,
+                               ModAPI::ResourceType /*type*/,
+                               const ModrinthAPI* api)
+{
+    const auto& source_api = api ? *api : modrinthIndexApi;
+
+    pack.addonId = Json::ensureString(obj, "project_id");
+    if (pack.addonId.toString().isEmpty())
+    {
+        pack.addonId = Json::requireString(obj, "id");
+    }
+
+    pack.provider = ModPlatform::Provider::MODRINTH;
+    pack.apiUrl = source_api.source().api_url;
+    pack.name = Json::requireString(obj, "title");
+
+    pack.slug = Json::ensureString(obj, "slug", "");
+    if (!pack.slug.isEmpty())
+    {
+        // FIXME(crueter): conditional
+        pack.websiteUrl = source_api.websiteRoot() + "/mod/" + pack.slug;
+    }
+    else
+    {
+        pack.websiteUrl = "";
+    }
+
+    pack.description = Json::ensureString(obj, "description", "");
+
+    // Modrinth sends null for projects without an icon
+    pack.logoUrl = Json::ensureString(obj, "icon_url", "");
+    pack.logoName = source_api.source().cacheName(pack.addonId.toString());
+
+    ModPlatform::ModpackAuthor modAuthor;
+    modAuthor.name =
+        Json::ensureString(obj, "author", QObject::tr("No author(s)"));
+    modAuthor.url = source_api.getAuthorURL(modAuthor.name);
+    pack.authors.append(modAuthor);
+
+    // Modrinth can have more data than what's provided by the basic search :)
+    pack.extraDataLoaded = false;
+}
+
+void Modrinth::loadExtraPackData(ModPlatform::IndexedPack& pack,
+                                 QJsonObject& obj)
+{
+    pack.extraData.issuesUrl = Json::ensureString(obj, "issues_url");
+    if (pack.extraData.issuesUrl.endsWith('/'))
+    {
+        pack.extraData.issuesUrl.chop(1);
+    }
+
+    pack.extraData.sourceUrl = Json::ensureString(obj, "source_url");
+    if (pack.extraData.sourceUrl.endsWith('/'))
+    {
+        pack.extraData.sourceUrl.chop(1);
+    }
+
+    pack.extraData.wikiUrl = Json::ensureString(obj, "wiki_url");
+    if (pack.extraData.wikiUrl.endsWith('/'))
+    {
+        pack.extraData.wikiUrl.chop(1);
+    }
+
+    pack.extraData.discordUrl = Json::ensureString(obj, "discord_url");
+    if (pack.extraData.discordUrl.endsWith('/'))
+    {
+        pack.extraData.discordUrl.chop(1);
+    }
+
+    auto donate_arr = Json::ensureArray(obj, "donation_urls");
+    for (auto d : std::as_const(donate_arr))
+    {
+        auto d_obj = Json::requireObject(d);
+
+        ModPlatform::DonationData donate;
+
+        donate.id = Json::ensureString(d_obj, "id");
+        donate.platform = Json::ensureString(d_obj, "platform");
+        donate.url = Json::ensureString(d_obj, "url");
+
+        pack.extraData.donate.append(donate);
+    }
+
+    pack.extraData.body = Json::ensureString(obj, "body");
+
+    pack.extraDataLoaded = true;
+}
+
+void Modrinth::loadIndexedPackVersions(
+    ModPlatform::IndexedPack& pack, QJsonArray& arr,
+    const shared_qobject_ptr<QNetworkAccessManager>& /*network*/,
+    BaseInstance* inst)
+{
+    QVector<ModPlatform::IndexedVersion> unsortedVersions;
+    QString mcVersion = (static_cast<MinecraftInstance*>(inst))
+                            ->getPackProfile()
+                            ->getComponentVersion("net.minecraft");
+
+    for (auto versionIter : arr)
+    {
+        auto obj = versionIter.toObject();
+        auto file = loadIndexedPackVersion(obj);
+
+        if (file.fileId.isValid())
+        {  // Heuristic to check if the returned value
+           // is valid
+            unsortedVersions.append(file);
+        }
+    }
+    std::sort(unsortedVersions.begin(), unsortedVersions.end(),
+              isNewerModrinthVersion);
+    pack.versions = unsortedVersions;
+    pack.versionsLoaded = true;
+}
+
+ModPlatform::IndexedVersion Modrinth::loadIndexedPackVersion(
+    QJsonObject& obj, QString preferred_hash_type, QString preferred_file_name)
+{
+    ModPlatform::IndexedVersion file;
+
+    file.addonId = Json::requireString(obj, "project_id");
+    file.fileId = Json::requireString(obj, "id");
+    file.date = Json::requireString(obj, "date_published");
+    auto versionArray = Json::requireArray(obj, "game_versions");
+    if (versionArray.empty())
+    {
+        return {};
+    }
+    for (auto mcVer : std::as_const(versionArray))
+    {
+        file.mcVersion.append(mcVer.toString());
+    }
+    auto loaders = Json::requireArray(obj, "loaders");
+    for (auto loader : std::as_const(loaders))
+    {
+        file.loaders.append(loader.toString());
+    }
+    file.version = Json::requireString(obj, "name");
+    file.version_number = Json::requireString(obj, "version_number");
+    // Modrinth sends null for versions without a changelog
+    file.changelog = Json::ensureString(obj, "changelog", "");
+
+    auto dependencies = Json::ensureArray(obj, "dependencies");
+    for (const auto& value : std::as_const(dependencies))
+    {
+        auto dependency_obj = value.toObject();
+
+        ModPlatform::Dependency dependency;
+        auto type = Json::ensureString(dependency_obj, "dependency_type");
+        if (type == "required")
+        {
+            dependency.type = ModPlatform::DependencyType::Required;
+        }
+        else if (type == "optional")
+        {
+            dependency.type = ModPlatform::DependencyType::Optional;
+        }
+        else if (type == "incompatible")
+        {
+            dependency.type = ModPlatform::DependencyType::Incompatible;
+        }
+        else if (type == "embedded")
+        {
+            dependency.type = ModPlatform::DependencyType::Embedded;
+        }
+
+        // Modrinth sends null for the fields it doesn't use
+        dependency.addonId =
+            Json::ensureString(dependency_obj, "project_id", "");
+        dependency.version =
+            Json::ensureString(dependency_obj, "version_id", "");
+        dependency.name = Json::ensureString(dependency_obj, "file_name", "");
+
+        // 67minecraft's dependencies on projects on other platforms
+        dependency.external_source =
+            Json::ensureString(dependency_obj, "external_source", "");
+        dependency.external_id =
+            dependency_obj.value("external_id").toVariant().toString();
+        dependency.external_version =
+            dependency_obj.value("external_version_id").toVariant().toString();
+        auto external_name =
+            Json::ensureString(dependency_obj, "external_name", "");
+        if (!external_name.isEmpty())
+        {
+            dependency.name = external_name;
+        }
+        dependency.url = Json::ensureString(dependency_obj, "external_url", "");
+
+        file.dependencies.append(dependency);
+    }
+
+    auto files = Json::requireArray(obj, "files");
+    if (files.isEmpty())
+    {
+        return {};
+    }
+    int i = 0;
+
+    // Find correct file (needed in cases where one version may have multiple
+    // files) Will default to the last one if there's no primary (though I think
+    // Modrinth requires that at least one file is primary, idk) NOTE:
+    // files.count() is 1-indexed, so we need to subtract 1 to become 0-indexed
+    while (i < files.count() - 1)
+    {
+        auto parent = files[i].toObject();
+        auto fileName = Json::requireString(parent, "filename");
+
+        if (!preferred_file_name.isEmpty() &&
+            fileName.contains(preferred_file_name))
+        {
+            file.is_preferred = true;
+            break;
+        }
+
+        // Grab the primary file, if available
+        if (Json::requireBoolean(parent, "primary"))
+        {
+            break;
+        }
+
+        i++;
+    }
+
+    auto parent = files[i].toObject();
+    if (parent.contains("url"))
+    {
+        file.downloadUrl = Json::requireString(parent, "url");
+        file.fileName = Json::requireString(parent, "filename");
+        file.is_preferred =
+            Json::requireBoolean(parent, "primary") || (files.count() == 1);
+        auto hash_list = Json::requireObject(parent, "hashes");
+
+        if (hash_list.contains(preferred_hash_type))
+        {
+            file.hash = Json::requireString(hash_list, preferred_hash_type);
+            file.hash_type = preferred_hash_type;
+        }
+        else
+        {
+            auto hash_types = ModrinthIndexProviderCaps.hashType(
+                ModPlatform::Provider::MODRINTH);
+            for (auto& hash_type : hash_types)
+            {
+                if (hash_list.contains(hash_type))
+                {
+                    file.hash = Json::requireString(hash_list, hash_type);
+                    file.hash_type = hash_type;
+                    break;
+                }
+            }
+        }
+
+        return file;
+    }
+
+    return {};
+}

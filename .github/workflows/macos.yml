@@ -1,0 +1,72 @@
+name: macOS
+
+on:
+  workflow_call:
+    inputs:
+      build_type:
+        type: string
+        default: Debug
+      version:
+        type: string
+      devel:
+        type: string
+        default: "true"
+    secrets:
+      SPARKLE_ED25519_KEY:
+        required: false
+
+jobs:
+  build:
+    name: "macOS ${{ matrix.arch }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            arch: universal
+            macosx_deployment_target: 12.0
+            qt_host: mac
+            qt_version: '6.9.3'
+            qt_modules: 'qtimageformats qtcharts qtshadertools'
+
+    runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macosx_deployment_target }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: 'true'
+
+      - name: Setup
+        uses: ./.github/workflows/setup
+        with:
+          os: ${{ matrix.os }}
+          arch: ${{ matrix.arch }}
+          version: ${{ inputs.version }}
+
+      - name: Install Dependencies
+        run: ./.ci/macos/deps.sh
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v3
+        with:
+           version: ${{ matrix.qt_version }}
+           host: ${{ matrix.qt_host }}
+           target: 'desktop'
+           modules: ${{ matrix.qt_modules }}
+           cache: true
+           cache-key-prefix: ${{ matrix.qt_host }}-${{ matrix.qt_version }}-"${{ matrix.qt_modules }}"-qt_cache
+
+      # Compile the liquid glass app icon (program_info/siftium.icon) into
+      # program_info/Assets.car, which MacOSIcon picks up.
+      - name: Build app icon
+        run: ./.ci/actool.sh
+
+      - name: Build
+        uses: ./.github/workflows/build
+        with:
+          build_type: ${{ inputs.build_type }}
+          sparkle_key: ${{ secrets.SPARKLE_ED25519_KEY }}
+          devel: ${{ inputs.devel }}

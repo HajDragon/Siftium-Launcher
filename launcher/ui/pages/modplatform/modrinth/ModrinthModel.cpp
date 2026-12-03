@@ -1,0 +1,479 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ *  Siftium Launcher
+ *  Copyright (c) 2022 flowln <flowlnlnln@gmail.com>
+ *  Copyright (C) 2022 Sefa Eyeoglu <contact@scrumplex.net>
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, version 3.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * This file incorporates work covered by the following copyright and
+ * permission notice:
+ *
+ *      Copyright 2013-2021 MultiMC Contributors
+ *
+ *      Licensed under the Apache License, Version 2.0 (the "License");
+ *      you may not use this file except in compliance with the License.
+ *      You may obtain a copy of the License at
+ *
+ *          http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *      Unless required by applicable law or agreed to in writing, software
+ *      distributed under the License is distributed on an "AS IS" BASIS,
+ *      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *      See the License for the specific language governing permissions and
+ *      limitations under the License.
+ */
+
+#include "ModrinthModel.h"
+
+#include "Application.h"
+#include "BuildConfig.h"
+#include "Json.h"
+#include "modplatform/modrinth/ModrinthExtraProjects.h"
+#include "modplatform/modrinth/ModrinthAPI.h"
+#include "net/Download.h"
+#include "ui/widgets/ProjectItem.h"
+
+#include <QDebug>
+#include <QJsonParseError>
+#include <QMessageBox>
+#include <QNetworkRequest>
+#include <QSize>
+#include <QUrl>
+
+#include <utility>
+
+#include "ui/pages/modplatform/LogoCache.h"
+
+namespace Modrinth
+{
+
+ModpackListModel::ModpackListModel(ModrinthPage* parent)
+    : QAbstractListModel(parent),
+      m_parent(parent),
+      m_logos(new LogoCache(
+          "ModrinthPacks", parent->debugName() + " Icon Download",
+          "screenshot-placeholder", LogoCache::Skip::EmptyUrl, this)),
+      m_extra(new ModrinthExtraProjects(this))
+{
+    connect(m_logos, &LogoCache::logoLoaded, this,
+            &ModpackListModel::onLogoLoaded);
+    connect(m_extra, &ModrinthExtraProjects::projectsFound, this,
+            &ModpackListModel::onExtraProjects);
+}
+
+QString ModpackListModel::debugName() const
+{
+    return m_parent->debugName();
+}
+
+/******** Make data requests ********/
+
+void ModpackListModel::fetchMore(const QModelIndex& parent)
+{
+    if (parent.isValid())
+    {
+        return;
+    }
+    if (nextSearchOffset == 0)
+    {
+        qWarning() << "fetchMore with 0 offset is wrong...";
+        return;
+    }
+    performPaginatedSearch();
+}
+
+QVariant ModpackListModel::data(const QModelIndex& index, int role) const
+{
+    int pos = index.row();
+    if (pos >= modpacks.size() || pos < 0 || !index.isValid())
+    {
+        return QString("INVALID INDEX %1").arg(pos);
+    }
+
+    Modrinth::Modpack pack = modpacks.at(pos);
+    switch (role)
+    {
+        case Qt::ToolTipRole:
+        {
+            if (pack.description.length() > 100)
+            {
+                // some magic to prevent to long tooltips and replace html
+                // linebreaks
+                QString edit = pack.description.left(97);
+                edit = edit.left(edit.lastIndexOf("<br>"))
+                           .left(edit.lastIndexOf(" "))
+                           .append("...");
+                return edit;
+            }
+            return pack.description;
+        }
+        case Qt::DecorationRole:
+        {
+            return m_logos->icon(pack.iconName, pack.iconUrl.toString());
+        }
+        case Qt::UserRole:
+        {
+            QVariant v;
+            v.setValue(pack);
+            return v;
+        }
+        case Qt::SizeHintRole:
+            return QSize(0, 58);
+        // Custom data
+        case UserDataTypes::TITLE:
+            return pack.name;
+        case UserDataTypes::DESCRIPTION:
+            return pack.description;
+        case UserDataTypes::SELECTED:
+            return false;
+        default:
+            break;
+    }
+
+    return {};
+}
+
+bool ModpackListModel::setData(const QModelIndex& index, const QVariant& value,
+                               int /*role*/)
+{
+    int pos = index.row();
+    if (pos >= modpacks.size() || pos < 0 || !index.isValid())
+    {
+        return false;
+    }
+
+    modpacks[pos] = value.value<Modrinth::Modpack>();
+
+    return true;
+}
+
+void ModpackListModel::performPaginatedSearch()
+{
+    // TODO: Move to standalone API
+    NetJob* netJob =
+        new NetJob("Modrinth::SearchModpack", APPLICATION->network());
+    auto searchAllUrl =
+        (m_parent->api().apiRoot() +
+         "/search?"
+         "offset=%1&"
+         "limit=%2&"
+         "query=%3&"
+         "index=%4&"
+         "facets=[[\"project_type:modpack\"]]")
+            // Encode the search, and fill everything in at once: with chained
+            // arg() calls, something like %4 in the search would get replaced
+            // by the next one
+            .arg(QString::number(nextSearchOffset),
+                 QString::number(m_modpacks_per_page),
+                 QString::fromUtf8(QUrl::toPercentEncoding(currentSearchTerm)),
+                 currentSort);
+
+    netJob->addNetAction(
+        Net::Download::makeByteArray(QUrl(searchAllUrl), &m_all_response));
+
+    QObject::connect(netJob, &NetJob::succeeded, this,
+                     &ModpackListModel::onSearchSucceeded);
+    QObject::connect(netJob, &NetJob::failed, this,
+                     &ModpackListModel::searchRequestFailed);
+    QObject::connect(netJob, &NetJob::aborted, this,
+                     &ModpackListModel::searchRequestAborted);
+
+    jobPtr = netJob;
+    jobPtr->start();
+
+    if (nextSearchOffset == 0)
+    {
+        ModrinthExtraProjects::Filter filter;
+        filter.project_type = "modpack";
+        m_extra->search(m_parent->api(), currentSearchTerm, filter);
+    }
+}
+
+bool ModpackListModel::isListed(const QString& id) const
+{
+    for (const auto& pack : modpacks)
+    {
+        if (pack.id == id)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void ModpackListModel::onExtraProjects(QList<QJsonObject> projects)
+{
+    QList<Modrinth::Modpack> packs;
+    for (auto& project : projects)
+    {
+        Modrinth::Modpack pack;
+        try
+        {
+            Modrinth::loadIndexedPack(pack, project, &m_parent->api());
+        }
+        catch (const JSONValidationError& e)
+        {
+            qWarning() << "Error while loading a modpack from"
+                       << m_parent->debugName() << ":" << e.cause();
+            continue;
+        }
+        if (isListed(pack.id))
+        {
+            continue;
+        }
+
+        auto status = ModrinthExtraProjects::statusLabel(project);
+        if (!status.isEmpty())
+        {
+            pack.description = QString("[%1] %2").arg(status, pack.description);
+        }
+        packs.append(pack);
+    }
+
+    if (packs.isEmpty())
+    {
+        return;
+    }
+
+    beginInsertRows(QModelIndex(), 0, packs.size() - 1);
+    for (int i = 0; i < packs.size(); i++)
+    {
+        modpacks.insert(i, packs.at(i));
+    }
+    endInsertRows();
+}
+
+void ModpackListModel::onSearchSucceeded()
+{
+    QJsonParseError parse_error_all{};
+
+    QJsonDocument doc_all =
+        QJsonDocument::fromJson(m_all_response, &parse_error_all);
+    if (parse_error_all.error != QJsonParseError::NoError)
+    {
+        qWarning() << "Error while parsing JSON response from " << debugName()
+                   << " at " << parse_error_all.offset
+                   << " reason: " << parse_error_all.errorString();
+        qWarning() << m_all_response;
+        return;
+    }
+
+    searchRequestFinished(doc_all);
+}
+
+void ModpackListModel::refresh()
+{
+    // Only abort a search that is still going, a finished one never reports
+    // back. Set the state first, aborting can report back right away.
+    if (jobPtr && jobPtr->isRunning())
+    {
+        searchState = ResetRequested;
+        jobPtr->abort();
+        return;
+    }
+    else
+    {
+        beginResetModel();
+        modpacks.clear();
+        endResetModel();
+        searchState = None;
+    }
+    nextSearchOffset = 0;
+    performPaginatedSearch();
+}
+
+static QString sortFromIndex(int index, bool& unhandled)
+{
+    switch (index)
+    {
+        case 0:
+            return "relevance";
+        case 1:
+            return "downloads";
+        case 2:
+            return "follows";
+        case 3:
+            return "newest";
+        case 4:
+            return "updated";
+        default:
+            unhandled = true;
+            qWarning() << QString("Unhandled case in sortFromIndex (%1)")
+                              .arg(QString::number(index));
+            break;
+    }
+
+    return {};
+}
+
+void ModpackListModel::searchWithTerm(const QString& term, const int sort)
+{
+    bool unhandled = false;
+    auto sort_str = sortFromIndex(sort, unhandled);
+    if (unhandled)
+    {
+        return;
+    }
+
+    if (currentSearchTerm == term &&
+        currentSearchTerm.isNull() == term.isNull() && currentSort == sort_str)
+    {
+        return;
+    }
+
+    currentSearchTerm = term;
+    currentSort = sort_str;
+
+    refresh();
+}
+
+QString ModpackListModel::logoPath(const QString& logo, const QString& url)
+{
+    return m_logos->path(logo, url);
+}
+
+/******** Request callbacks ********/
+
+void ModpackListModel::onLogoLoaded(const QString& logo)
+{
+    for (int i = 0; i < modpacks.size(); i++)
+    {
+        if (modpacks[i].iconName == logo)
+        {
+            emit dataChanged(createIndex(i, 0), createIndex(i, 0),
+                             {Qt::DecorationRole});
+        }
+    }
+}
+
+void ModpackListModel::searchRequestFinished(QJsonDocument& doc_all)
+{
+    jobPtr.reset();
+
+    QList<Modrinth::Modpack> newList;
+
+    auto packs_all = doc_all.object().value("hits").toArray();
+    for (auto packRaw : std::as_const(packs_all))
+    {
+        auto packObj = packRaw.toObject();
+
+        Modrinth::Modpack pack;
+        try
+        {
+            Modrinth::loadIndexedPack(pack, packObj, &m_parent->api());
+            // Packs found besides the search may be in it too
+            if (!isListed(pack.id))
+            {
+                newList.append(pack);
+            }
+        }
+        catch (const JSONValidationError& e)
+        {
+            qWarning() << "Error while loading mod from "
+                       << m_parent->debugName() << ": " << e.cause();
+            continue;
+        }
+    }
+
+    if (packs_all.size() < m_modpacks_per_page)
+    {
+        searchState = Finished;
+    }
+    else
+    {
+        nextSearchOffset += m_modpacks_per_page;
+        searchState = CanPossiblyFetchMore;
+    }
+
+    // When you have a Qt build with assertions turned on, proceeding here will
+    // abort the application
+    if (newList.size() == 0)
+    {
+        return;
+    }
+
+    beginInsertRows(QModelIndex(), modpacks.size(),
+                    modpacks.size() + newList.size() - 1);
+    modpacks.append(newList);
+    endInsertRows();
+}
+
+void ModpackListModel::searchRequestFailed(QString reason)
+{
+    qWarning() << QString("searchRequestFailed reason: %1").arg(reason);
+
+    auto failed_action = jobPtr->getFailedActions().at(0);
+    if (!failed_action->m_reply)
+    {
+        // Network error
+        QMessageBox::critical(
+            nullptr, tr("Error"),
+            tr("A network error occurred. Could not load modpacks."));
+    }
+    else if (failed_action->m_reply &&
+             failed_action->m_reply
+                     ->attribute(QNetworkRequest::HttpStatusCodeAttribute)
+                     .toInt() == 409)
+    {
+        // 409 Gone, notify user to update
+        QMessageBox::critical(
+            nullptr, tr("Error"),
+            //: %1 refers to the launcher itself
+            QString("%1 %2")
+                .arg(m_parent->displayName())
+                .arg(tr("API version too old!\nPlease update %1!")
+                         .arg(BuildConfig.LAUNCHER_NAME)));
+    }
+    jobPtr.reset();
+
+    if (searchState == ResetRequested)
+    {
+        beginResetModel();
+        modpacks.clear();
+        endResetModel();
+
+        nextSearchOffset = 0;
+        performPaginatedSearch();
+    }
+    else
+    {
+        searchState = Finished;
+    }
+}
+
+void ModpackListModel::searchRequestAborted()
+{
+    jobPtr.reset();
+
+    // refresh() aborts the running search to start a new one
+    if (searchState == ResetRequested)
+    {
+        beginResetModel();
+        modpacks.clear();
+        endResetModel();
+
+        nextSearchOffset = 0;
+        performPaginatedSearch();
+    }
+    else
+    {
+        searchState = Finished;
+    }
+}
+
+}  // namespace Modrinth
+
+/******** Helpers ********/
+
+#include "moc_ModrinthModel.cpp"

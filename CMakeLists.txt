@@ -1,0 +1,369 @@
+cmake_minimum_required(VERSION 3.15)  # minimum version required by QuaZip
+
+project(Launcher)
+
+string(COMPARE EQUAL "${CMAKE_SOURCE_DIR}" "${CMAKE_BUILD_DIR}" IS_IN_SOURCE_BUILD)
+if(IS_IN_SOURCE_BUILD)
+    message(FATAL_ERROR "You are building the Launcher in-source. Please separate the build tree from the source tree.")
+endif()
+
+##################################### Set CMake options #####################################
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTOGEN_ORIGIN_DEPENDS OFF)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_INCLUDE_CURRENT_DIR ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(BUILD_TESTING "Build the testing tree." ON)
+option(ENABLE_LTO "Enable Link Time Optimization" off)
+option(ENABLE_UNITY_BUILD "Compile the launcher library in unity batches" off)
+
+######## Set compiler flags ########
+set(CMAKE_CXX_STANDARD_REQUIRED true)
+set(CMAKE_C_STANDARD_REQUIRED true)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_C_STANDARD 11)
+
+set(CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake/")
+
+# arch detection
+include(DetectArchitecture)
+
+# CCache support
+include(UseCcache)
+
+# Output all executables and shared libs in the main build folder, not in subfolders.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR})
+if(UNIX)
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR})
+endif()
+set(CMAKE_JAVA_TARGET_OUTPUT_DIR ${PROJECT_BINARY_DIR}/jars)
+
+include(GenerateExportHeader)
+
+if (MSVC)
+    add_compile_options(
+        /permissive-
+        )
+else()
+    add_compile_options(
+        -fstack-protector-strong
+        -ftrivial-auto-var-init=pattern
+        )
+endif()
+
+# Increases the stack size to 8MB for Windows, only when not building in Debug mode
+# because we don't want random users being affected by stack overflows in release builds,
+# but it's fine in debug builds for finding and fixing them
+if(WIN32)
+    if (MSVC)
+        add_link_options("$<$<NOT:$<CONFIG:Debug>>:/STACK:8388608>")
+    else()
+        add_link_options("$<$<NOT:$<CONFIG:Debug>>:-Wl,--stack,8388608>")
+    endif()
+endif()
+
+if(ENABLE_LTO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT ipo_supported OUTPUT ipo_error)
+
+    if(ipo_supported AND (CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "MinSizeRel"))
+        message(STATUS "IPO / LTO enabled")
+        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
+    elseif(ipo_supported)
+        message(STATUS "Not enabling IPO / LTO on debug builds")
+    else()
+        message(STATUS "IPO / LTO not supported: <${ipo_error}>")
+    endif()
+endif()
+
+include(CTest)
+
+if(BUILD_TESTING)
+    enable_testing()
+endif()
+
+##################################### Set Application options #####################################
+
+######## Set URLs ########
+set(Launcher_NEWS_RSS_URL "" CACHE STRING "URL to fetch the launcher's news RSS feed from (empty: no news).")
+set(Launcher_NEWS_OPEN_URL "" CACHE STRING "URL that gets opened when the user clicks 'More News'")
+set(Launcher_HELP_URL "https://github.com/HajDragon/Siftium-Launcher#%1" CACHE STRING "URL (with arg %1 to be substituted with page-id) that gets opened when the user requests help")
+
+######## Set version numbers ########
+set(Launcher_VERSION_MAJOR 0)
+set(Launcher_VERSION_MINOR 0)
+set(Launcher_VERSION_PATCH 4)
+
+set(Launcher_VERSION_NAME "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}")
+set(Launcher_VERSION_NAME4 "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}.0")
+set(Launcher_VERSION_NAME4_COMMA "${Launcher_VERSION_MAJOR},${Launcher_VERSION_MINOR},${Launcher_VERSION_PATCH},0")
+
+# Legacy
+option(Launcher_LEGACY_BUILD "Mark this build as a special 'legacy' build for older operating systems." OFF)
+
+# Channel list URL
+set(Launcher_UPDATER_BASE "" CACHE STRING "Base URL for the updater.")
+
+# The metadata server
+set(Launcher_META_URL "https://meta.polymc.org/v1/" CACHE STRING "URL to fetch Launcher's meta files from.")
+
+# Imgur API Client ID
+set(Launcher_IMGUR_CLIENT_ID "5b97b0713fba4a3" CACHE STRING "Client ID you can get from Imgur when you register an application")
+
+# Bug tracker URL
+set(Launcher_BUG_TRACKER_URL "https://github.com/HajDragon/Siftium-Launcher/issues" CACHE STRING "URL for the bug tracker.")
+
+# Translations Platform URL
+set(Launcher_TRANSLATIONS_URL "" CACHE STRING "URL for the translations platform.")
+
+# Discord URL
+set(Launcher_DISCORD_URL "" CACHE STRING "URL for the Discord guild.")
+
+# Subreddit URL
+set(Launcher_SUBREDDIT_URL "" CACHE STRING "URL for the subreddit.")
+
+# Builds
+set(Launcher_FORCE_BUNDLED_LIBS OFF CACHE BOOL "Prevent using system libraries, if they are available as submodules")
+set(Launcher_QT_VERSION_MAJOR "6" CACHE STRING "Major Qt version to build against")
+
+# API Keys
+# NOTE: These API keys are here for convenience. If you rebrand this software or intend to break the terms of service
+# of these platforms, please change these API keys beforehand.
+# Be aware that if you were to use these API keys for malicious purposes they might get revoked, which might cause
+# breakage to thousands of users.
+# If you don't plan to use these features of this software, you can just remove these values.
+
+# By using this key in your builds you accept the terms of use laid down in
+# https://docs.microsoft.com/en-us/legal/microsoft-identity-platform/terms-of-use
+set(Launcher_MSA_CLIENT_ID "6b329578-bfec-42a3-b503-303ab3f2ac96" CACHE STRING "Client ID you can get from Microsoft Identity Platform when you register an application")
+
+set(Launcher_CURSEFORGE_API_KEY "" CACHE STRING "API key for the CurseForge platform")
+set(Launcher_CURSEFORGE_API_KEY_API_URL "https://cf.polymc.org/api" CACHE STRING "URL to fetch the Curseforge API key from.")
+
+# Enable artificial DRM beyond what is forced by Mojang
+set(Launcher_STRICT_DRM OFF CACHE BOOL "Enables artificial DRM, beyond what is done by Mojang, that prevents you from using offline mode or custom yggdrasil without having a valid Minecraft account added first. This shouldn't need to be enabled unless you're distributing the software on some repo that would require you to enable it.")
+
+#### Check the current Git commit and branch
+include(GetGitRevisionDescription)
+git_get_exact_tag(Launcher_GIT_TAG)
+get_git_head_revision(Launcher_GIT_REFSPEC Launcher_GIT_COMMIT)
+
+message(STATUS "Git commit: ${Launcher_GIT_COMMIT}")
+message(STATUS "Git tag: ${Launcher_GIT_TAG}")
+message(STATUS "Git refspec: ${Launcher_GIT_REFSPEC}")
+
+string(TIMESTAMP TODAY "%Y-%m-%d")
+set(Launcher_BUILD_TIMESTAMP "${TODAY}")
+
+############################ Macro Definitions #############################
+
+if (Launcher_STRICT_DRM)
+    message("Strict DRM is enabled.")
+    set(Launcher_APP_BINARY_DEFS ${Launcher_APP_BINARY_DEFS} LAUNCHER_STRICT_DRM)
+endif()
+
+################################ 3rd Party Libs ################################
+
+set(valid_qt_versions 6)
+if (NOT Launcher_QT_VERSION_MAJOR IN_LIST valid_qt_versions)
+    message(FATAL_ERROR "Qt version ${Launcher_QT_VERSION_MAJOR} is not supported")
+endif()
+
+# TODO: Migrate to QXmlStream
+set(QT_VERSION_MAJOR ${Launcher_QT_VERSION_MAJOR})
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets
+    Concurrent Network Test Xml Charts Quick ShaderTools)
+
+set(QT_PLUGINS_DIR ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_PLUGINS})
+set(QT_LIBS_DIR ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBS})
+set(QT_LIBEXECS_DIR ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBEXECS})
+set(QT_DATA_DIR ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_DATA})
+set(QT_BINS_DIR ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS})
+
+if(NOT Launcher_FORCE_BUNDLED_LIBS AND NOT WIN32)
+    find_package(QuaZip-Qt6 1.3 QUIET)
+endif()
+
+if (NOT QuaZip-Qt6_FOUND)
+    set(QUAZIP_QT_MAJOR_VERSION 6)
+    set(FORCE_BUNDLED_QUAZIP 1)
+endif()
+
+# removes Core5Compat dep
+set(QUAZIP_ENABLE_QTEXTCODEC OFF)
+
+# Qt 6 sets these by default. Notably causes Windows APIs to use UNICODE strings.
+add_compile_definitions(UNICODE _UNICODE)
+add_compile_definitions(NOMINMAX)
+
+set(QT_MKSPECS_DIR ${QT_DATA_DIR}/mkspecs)
+
+if(NOT Launcher_FORCE_BUNDLED_LIBS)
+    # Find toml++
+    find_package(tomlplusplus 3.2.0 QUIET)
+endif()
+
+####################################### Program Info #######################################
+
+set(Launcher_APP_BINARY_NAME "siftium" CACHE STRING "Name of the Launcher binary")
+add_subdirectory(program_info)
+
+####################################### Install layout #######################################
+
+if(NOT (UNIX AND APPLE))
+    # Install "portable.txt" if selected component is "portable"
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/${Launcher_Portable_File}" DESTINATION "." COMPONENT portable EXCLUDE_FROM_ALL)
+endif()
+
+if(UNIX AND APPLE)
+    set(BINARY_DEST_DIR "${Launcher_Name}.app/Contents/MacOS")
+    set(LIBRARY_DEST_DIR "${Launcher_Name}.app/Contents/MacOS")
+    set(PLUGIN_DEST_DIR "${Launcher_Name}.app/Contents/MacOS")
+    set(FRAMEWORK_DEST_DIR "${Launcher_Name}.app/Contents/Frameworks")
+    set(RESOURCES_DEST_DIR "${Launcher_Name}.app/Contents/Resources")
+    set(JARS_DEST_DIR "${Launcher_Name}.app/Contents/MacOS/jars")
+    set(PROP_DEST_DIR "${Launcher_Name}.app/Contents/Resources")
+
+    # Apps to bundle
+    set(APPS "\${CMAKE_INSTALL_PREFIX}/${Launcher_Name}.app")
+
+    # Mac bundle settings
+    set(MACOSX_BUNDLE_BUNDLE_NAME "${Launcher_Name}")
+    set(MACOSX_BUNDLE_INFO_STRING "${Launcher_Name}: A custom launcher for Minecraft that allows you to easily manage multiple installations of Minecraft at once.")
+    set(MACOSX_BUNDLE_GUI_IDENTIFIER "org.siftium.${Launcher_Name}")
+    set(MACOSX_BUNDLE_BUNDLE_VERSION "${Launcher_VERSION_NAME}")
+    set(MACOSX_BUNDLE_SHORT_VERSION_STRING "${Launcher_VERSION_NAME}")
+    set(MACOSX_BUNDLE_LONG_VERSION_STRING "${Launcher_VERSION_NAME}")
+    set(MACOSX_BUNDLE_ICON_FILE ${Launcher_Name})
+    set(MACOSX_BUNDLE_COPYRIGHT "Copyright 2021-2024 ${Launcher_Copyright}")
+    set(MACOSX_SPARKLE_UPDATE_PUBLIC_KEY "idALcUIazingvKSSsEa9U7coDVxZVx/ORpOEE/QtJfg=")
+    set(MACOSX_SPARKLE_UPDATE_FEED_URL "")
+
+    set(MACOSX_SPARKLE_DOWNLOAD_URL "https://github.com/sparkle-project/Sparkle/releases/download/2.1.0/Sparkle-2.1.0.tar.xz" CACHE STRING "URL to Sparkle release archive")
+    set(MACOSX_SPARKLE_SHA256 "bf6ac1caa9f8d321d5784859c88da874f28412f37fb327bc21b7b14c5d61ef94" CACHE STRING "SHA256 checksum for Sparkle release archive")
+    set(MACOSX_SPARKLE_DIR "${CMAKE_BINARY_DIR}/frameworks/Sparkle")
+
+    # directories to look for dependencies
+    set(DIRS ${QT_LIBS_DIR} ${QT_LIBEXECS_DIR} ${CMAKE_LIBRARY_OUTPUT_DIRECTORY} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} ${MACOSX_SPARKLE_DIR})
+
+    # install as bundle
+    set(INSTALL_BUNDLE "full")
+
+    # Add the icon
+    install(FILES ${Launcher_Branding_ICNS} DESTINATION ${RESOURCES_DEST_DIR} RENAME ${Launcher_Name}.icns)
+
+elseif(UNIX)
+    set(BINARY_DEST_DIR "bin")
+    set(LIBRARY_DEST_DIR "lib${LIB_SUFFIX}")
+    set(JARS_DEST_DIR "share/jars")
+    set(PROP_DEST_DIR "share/siftium")
+    set(LAUNCHER_DESKTOP_DEST_DIR "share/applications" CACHE STRING "Path to the desktop file directory")
+    set(LAUNCHER_METAINFO_DEST_DIR "share/metainfo" CACHE STRING "Path to the metainfo directory")
+    set(LAUNCHER_ICON_DEST_DIR "share/icons/hicolor/scalable/apps" CACHE STRING "Path to the scalable icon directory")
+    set(LAUNCHER_MAN_DEST_DIR "share/man/man6" CACHE STRING "Path to the man page directory")
+
+    # install as bundle with no dependencies included
+    set(INSTALL_BUNDLE "nodeps")
+
+    # Set RPATH
+    SET(Launcher_BINARY_RPATH "$ORIGIN/")
+
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${Launcher_Desktop} DESTINATION ${LAUNCHER_DESKTOP_DEST_DIR})
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${Launcher_MetaInfo} DESTINATION ${LAUNCHER_METAINFO_DEST_DIR})
+    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/${Launcher_SVG} DESTINATION ${LAUNCHER_ICON_DEST_DIR})
+
+    if(Launcher_ManPage)
+        install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${Launcher_ManPage} DESTINATION ${LAUNCHER_MAN_DEST_DIR})
+    endif()
+
+    # Install basic runner script if component "portable" is selected
+    configure_file(launcher/Launcher.in "${CMAKE_CURRENT_BINARY_DIR}/LauncherScript" @ONLY)
+    install(PROGRAMS "${CMAKE_CURRENT_BINARY_DIR}/LauncherScript" DESTINATION "." RENAME ${Launcher_Name} COMPONENT portable EXCLUDE_FROM_ALL)
+
+elseif(WIN32)
+    set(BINARY_DEST_DIR ".")
+    set(LIBRARY_DEST_DIR ".")
+    set(PLUGIN_DEST_DIR ".")
+    set(RESOURCES_DEST_DIR ".")
+    set(PROP_DEST_DIR ".")
+    set(JARS_DEST_DIR "jars")
+
+    # Apps to bundle
+    set(APPS "\${CMAKE_INSTALL_PREFIX}/${Launcher_Name}.exe")
+
+    # directories to look for dependencies
+    set(DIRS ${QT_LIBS_DIR} ${QT_BINS_DIR} ${QT_LIBEXECS_DIR} ${CMAKE_LIBRARY_OUTPUT_DIRECTORY} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
+
+    # install as bundle
+    set(INSTALL_BUNDLE "full")
+else()
+    message(FATAL_ERROR "Platform not supported")
+endif()
+
+################################ Included Libs ################################
+
+include(ExternalProject)
+set_directory_properties(PROPERTIES EP_BASE External)
+
+set(CMAKE_AUTOMOC OFF)
+option(NBT_BUILD_SHARED "Build NBT shared library" OFF)
+option(NBT_USE_ZLIB "Build NBT library with zlib support" OFF)
+option(NBT_BUILD_TESTS "Build NBT library tests" OFF) #FIXME: fix unit tests.
+add_subdirectory(libraries/libnbtplusplus)
+add_subdirectory(libraries/md4c) # markdown parser
+add_subdirectory(libraries/gamemode)
+add_subdirectory(libraries/murmur2) # Hash for usage with the CurseForge API
+set(CMAKE_AUTOMOC ON)
+
+if (FORCE_BUNDLED_QUAZIP)
+    message(STATUS "Using bundled QuaZip")
+    set(BUILD_SHARED_LIBS 0)  # link statically to avoid conflicts.
+    set(QUAZIP_INSTALL 0)
+    set(QUAZIP_BZIP2 OFF) # don't need bz2 in a minecraft launcher
+    add_subdirectory(libraries/quazip) # zip manipulation library
+else()
+    message(STATUS "Using system QuaZip")
+endif()
+if(NOT tomlplusplus_FOUND)
+    message(STATUS "Using bundled tomlplusplus")
+    add_subdirectory(libraries/tomlplusplus) # toml parser
+else()
+    message(STATUS "Using system tomlplusplus")
+endif()
+
+if (MSVC)
+    add_compile_options(
+        /W4
+        )
+elseif((CMAKE_CXX_COMPILER_ID STREQUAL "Clang") OR (CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang"))
+    add_compile_options(
+        -Wall
+        -Wpedantic
+        -Wextra
+        )
+else()
+    add_compile_options(
+        -Wall
+        -Wpedantic
+        -Wextra
+        -Wcast-align=strict
+        -Wuseless-cast
+        )
+endif()
+
+add_subdirectory(libraries/launcher) # java based launcher part for Minecraft
+add_subdirectory(libraries/javacheck) # java compatibility checker
+add_subdirectory(libraries/rainbow) # Qt extension for colors
+add_subdirectory(libraries/LocalPeer) # fork of a library from Qt solutions
+add_subdirectory(libraries/katabasis) # An OAuth2 library that tried to do too much
+
+############################### Built Artifacts ###############################
+
+add_subdirectory(buildconfig)
+
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
+# NOTE: this must always be last to appease the CMake deity of quirky install command evaluation order.
+add_subdirectory(launcher)

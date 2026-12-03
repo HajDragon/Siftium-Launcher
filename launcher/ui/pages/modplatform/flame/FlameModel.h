@@ -1,0 +1,66 @@
+#pragma once
+
+#include <QAbstractListModel>
+#include <QByteArray>
+#include <QList>
+#include <QString>
+#include <QVariant>
+
+#include <net/NetJob.h>
+
+#include <modplatform/flame/FlamePackIndex.h>
+
+class LogoCache;
+
+namespace Flame
+{
+
+class ListModel : public QAbstractListModel
+{
+    Q_OBJECT
+
+public:
+    ListModel(QObject* parent);
+    virtual ~ListModel();
+
+    int rowCount(const QModelIndex& parent) const override;
+    int columnCount(const QModelIndex& parent) const override;
+    QVariant data(const QModelIndex& index, int role) const override;
+    bool setData(const QModelIndex& index, const QVariant& value,
+                 int role) override;
+    Qt::ItemFlags flags(const QModelIndex& index) const override;
+    bool canFetchMore(const QModelIndex& parent) const override;
+    void fetchMore(const QModelIndex& parent) override;
+
+    QString logoPath(const QString& logo, const QString& url);
+    void searchWithTerm(const QString& term, const int sort);
+
+private slots:
+    void performPaginatedSearch();
+
+    void searchRequestFinished();
+    void searchRequestFailed(QString reason);
+
+private:
+    void onLogoLoaded(const QString& logo);
+    void onSearchAborted();
+
+private:
+    QList<IndexedPack> modpacks;
+    LogoCache* m_logos;
+
+    QString currentSearchTerm;
+    int currentSort = 0;
+    int nextSearchOffset = 0;
+    enum SearchState
+    {
+        None,
+        CanPossiblyFetchMore,
+        ResetRequested,
+        Finished
+    } searchState = None;
+    NetJob::Ptr jobPtr;
+    QByteArray response;
+};
+
+}  // namespace Flame
