@@ -57,3 +57,6 @@ void ShaderPackPage::installShaderPacks()
 // TODO: update
 
 #include "moc_ShaderPackPage.cpp"
+
+// Out of line: an inline copy in every includer duplicates under MinGW LTO.
+ShaderPackPage::~ShaderPackPage() = default;
