@@ -74,6 +74,9 @@ public:
     /** Whether the server is shared online through a playit.gg tunnel. */
     bool sharesOnline(const QString& name) const;
     void setSharesOnline(const QString& name, bool share);
+    /** Whether the server's Tailscale address is shown for sharing. */
+    bool sharesOnTailscale(const QString& name) const;
+    void setSharesOnTailscale(const QString& name, bool share);
     /** Public address while the server is shared, else empty. */
     QString publicAddress(const QString& name) const;
     /** Marks a running server as shared at this address and runs the agent. */

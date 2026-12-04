@@ -21,6 +21,7 @@
 #include <QObject>
 #include <QPair>
 #include <QVariantList>
+#include <QVariantMap>
 
 class QWidget;
 class ServerManager;
@@ -36,13 +37,19 @@ class ServersBridge : public QObject
     Q_OBJECT
     Q_PROPERTY(QVariantList list READ list NOTIFY listChanged)
     Q_PROPERTY(QString pixelFont READ pixelFont CONSTANT)
+    /** {state: missing|notRunning|needsLogin|ready|checking, ip, dnsName}. */
+    Q_PROPERTY(QVariantMap tailscale READ tailscale NOTIFY tailscaleChanged)
 
 public:
     ServersBridge(ServerManager* manager, QWidget* dialogParent);
 
-    /** One map per server: name, version, port, running, shared, address,
+    /** One map per server: name, version, port, running, shared, tailscale, address,
      * players, maxPlayers, startedAt (ms since epoch, 0 when stopped). */
     QVariantList list() const;
+    QVariantMap tailscale() const
+    {
+        return m_tailscale;
+    }
     /** file: URL of the Minecrafter font in <data dir>/fonts, or empty. */
     QString pixelFont() const;
 
@@ -54,6 +61,9 @@ public:
     Q_INVOKABLE void copy(const QString& text);
     Q_INVOKABLE void setShared(const QString& name, bool share);
     Q_INVOKABLE void linkAgain();
+    Q_INVOKABLE void setTailscale(const QString& name, bool share);
+    /** Runs `tailscale status --json` in the background. */
+    Q_INVOKABLE void refreshTailscale();
     /** Returns the new server's name, empty if cancelled or failed. */
     Q_INVOKABLE QString createServer();
     /** Asks for confirmation, then deletes the server. False if cancelled. */
@@ -66,6 +76,7 @@ public:
 signals:
     void listChanged();
     void logAppended(const QString& name, const QString& text);
+    void tailscaleChanged();
 
 private:
     bool loadVersions();
@@ -81,4 +92,5 @@ private:
     /** Release id and version JSON url, newest first. */
     QList<QPair<QString, QString>> m_versions;  // releases: id, JSON url
     QHash<QString, QString> m_otherVersions;  // snapshots etc.: id -> url
+    QVariantMap m_tailscale{{"state", "checking"}};
 };

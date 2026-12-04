@@ -406,6 +406,18 @@ void ServerManager::setSharesOnline(const QString& name, bool share)
     writeMetadata(name, data);
 }
 
+bool ServerManager::sharesOnTailscale(const QString& name) const
+{
+    return metadata(name).value("tailscale").toBool();
+}
+
+void ServerManager::setSharesOnTailscale(const QString& name, bool share)
+{
+    auto data = metadata(name);
+    data.insert("tailscale", share);
+    writeMetadata(name, data);
+}
+
 QString ServerManager::publicAddress(const QString& name) const
 {
     return m_addresses.value(name);
