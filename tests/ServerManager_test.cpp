@@ -299,6 +299,28 @@ private slots:
         QCOMPARE(launchArgs(d, {{"loader", "neoforge"}}),
                  QStringList({"@libraries/net/neoforged/neoforge/21.1.77/" + args}));
     }
+
+    void test_resources()
+    {
+        // Unset: lite, the old fixed 2 GB heap.
+        auto r = resourcesFromMetadata(QJsonObject{});
+        QCOMPARE(r.preset, QString("lite"));
+        QCOMPARE(resourceArgs(r), (QStringList{"-Xmx2G", "-XX:ActiveProcessorCount=2"}));
+
+        auto json = QJsonDocument::fromJson("{\"resources\": {\"ramGb\": 8, \"cpus\": 6, \"storageGb\": 50}}");
+        QCOMPARE(resourcesFromMetadata(json.object()).preset, QString("high"));
+
+        // Edited values no longer match a preset; nonsense is clamped.
+        auto custom = normalizeResources({"ultra", 0, 3, 100000});
+        QCOMPARE(custom.preset, QString("custom"));
+        QCOMPARE(custom.ramGb, 1);
+        QCOMPARE(custom.storageGb, 16384);
+
+        QStringList names;
+        for (auto& p : resourcePresets())
+            names << p.preset;
+        QCOMPARE(names, (QStringList{"lite", "standard", "high", "ultra"}));
+    }
 };
 
 QTEST_GUILESS_MAIN(ServerManagerTest)

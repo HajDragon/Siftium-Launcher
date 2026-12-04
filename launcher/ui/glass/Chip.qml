@@ -4,7 +4,7 @@ import QtQuick
 Rectangle {
     id: chip
     property alias text: label.text
-    property color tone: "#f3e6ff"
+    property color tone: theme.text
     property bool pixel: true // Minecrafter has no punctuation: use pixel: false for "26.3"
     height: 26
     width: label.implicitWidth + 22

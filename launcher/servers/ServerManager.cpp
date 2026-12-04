@@ -17,6 +17,8 @@
 
 #include "ServerManager.h"
 
+#include <algorithm>
+
 #include <QDir>
 #include <QDirIterator>
 #include <QJsonArray>
@@ -284,8 +286,13 @@ QString ServerManager::start(const QString& name)
     m_processes.insert(name, process);
     m_started.insert(name, QDateTime::currentDateTimeUtc());
     append(name, tr("[Siftium] Starting %1 with %2\n").arg(name, java));
-    // shortcut: fixed 2 GB heap, add a per-server setting when users ask.
-    process->start(java, QStringList{"-Xmx2G"} + args + QStringList{"nogui"});
+    auto limits = resources(name);
+    auto usedGb = diskUsage(name) / double(1 << 30);
+    if (usedGb > limits.storageGb)
+        append(name, tr("[Siftium] Warning: the server uses %1 GB, more than its %2 GB storage.\n")
+                         .arg(usedGb, 0, 'f', 1)
+                         .arg(limits.storageGb));
+    process->start(java, resourceArgs(limits) + args + QStringList{"nogui"});
     emit stateChanged(name);
     return {};
 }
@@ -416,6 +423,70 @@ void ServerManager::setSharesOnTailscale(const QString& name, bool share)
     auto data = metadata(name);
     data.insert("tailscale", share);
     writeMetadata(name, data);
+}
+
+ServerResources ServerManager::resources(const QString& name) const
+{
+    return resourcesFromMetadata(metadata(name));
+}
+
+void ServerManager::setResources(const QString& name, const ServerResources& resources)
+{
+    auto r = normalizeResources(resources);
+    auto data = metadata(name);
+    data.insert("resources", QJsonObject{{"preset", r.preset},
+                                         {"ramGb", r.ramGb},
+                                         {"cpus", r.cpus},
+                                         {"storageGb", r.storageGb}});
+    writeMetadata(name, data);
+}
+
+qint64 ServerManager::diskUsage(const QString& name) const
+{
+    qint64 total = 0;
+    QDirIterator it(serverDir(name), QDir::Files | QDir::Hidden | QDir::NoSymLinks,
+                    QDirIterator::Subdirectories);
+    while (it.hasNext())
+        total += it.nextFileInfo().size();
+    return total;
+}
+
+QList<ServerResources> resourcePresets()
+{
+    return {{"lite", 2, 2, 10},
+            {"standard", 4, 4, 25},
+            {"high", 8, 6, 50},
+            {"ultra", 16, 8, 100}};
+}
+
+ServerResources normalizeResources(ServerResources r)
+{
+    r.ramGb = std::clamp(r.ramGb, 1, 256);
+    r.cpus = std::clamp(r.cpus, 1, 128);
+    r.storageGb = std::clamp(r.storageGb, 1, 16384);
+    r.preset = "custom";
+    for (auto& p : resourcePresets())
+        if (p.ramGb == r.ramGb && p.cpus == r.cpus && p.storageGb == r.storageGb)
+            r.preset = p.preset;
+    return r;
+}
+
+ServerResources resourcesFromMetadata(const QJsonObject& metadata)
+{
+    auto json = metadata.value("resources").toObject();
+    if (json.isEmpty())
+        return resourcePresets().first();
+    ServerResources r;
+    r.ramGb = json.value("ramGb").toInt(r.ramGb);
+    r.cpus = json.value("cpus").toInt(r.cpus);
+    r.storageGb = json.value("storageGb").toInt(r.storageGb);
+    return normalizeResources(r);
+}
+
+QStringList resourceArgs(const ServerResources& resources)
+{
+    return {QString("-Xmx%1G").arg(resources.ramGb),
+            QString("-XX:ActiveProcessorCount=%1").arg(resources.cpus)};
 }
 
 QString ServerManager::publicAddress(const QString& name) const

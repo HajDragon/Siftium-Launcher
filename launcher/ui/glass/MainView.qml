@@ -7,9 +7,9 @@ import QtQuick
 Item {
     id: root
 
-    readonly property color pink: "#ff8fcf"
-    readonly property color teal: "#33c9c0"
-    readonly property color tealLight: "#9ff3e6"
+    readonly property color pink: theme.pink
+    readonly property color teal: theme.teal
+    readonly property color tealLight: theme.tealLight
     readonly property color lav: theme.text
     readonly property color dim: theme.textDim
     readonly property color night: "#1a1030"
@@ -88,22 +88,22 @@ Item {
                             && (launcher.page === modelData.page || (modelData.page === "library" && launcher.page === "instance"))
                         width: 90; height: 76
                         radius: 22
-                        color: active ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, navHover.hovered ? 0.08 : 0)
-                        border.color: active ? Qt.rgba(1, 1, 1, 0.35) : "transparent"
+                        color: active ? Qt.alpha(theme.fg, 0.16) : Qt.alpha(theme.fg, navHover.hovered ? 0.08 : 0)
+                        border.color: active ? Qt.alpha(theme.fg, 0.35) : "transparent"
                         Column {
                             anchors.centerIn: parent
                             spacing: 4
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.glyph
-                                color: active ? "white" : root.lav
+                                color: active ? theme.text : root.lav
                                 font.pixelSize: 24
                                 font.family: "Segoe UI Symbol"
                             }
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: modelData.label
-                                color: active ? "white" : root.dim
+                                color: active ? theme.text : root.dim
                                 font.family: root.pixel; font.pixelSize: 9 + theme.menuBoost; font.letterSpacing: 1
                             }
                         }
@@ -142,8 +142,8 @@ Item {
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: 52; height: 52; radius: 26
-                    color: Qt.rgba(1, 1, 1, accountHover.hovered ? 0.18 : 0.10)
-                    border.color: Qt.rgba(1, 1, 1, 0.35)
+                    color: Qt.alpha(theme.fg, accountHover.hovered ? 0.18 : 0.10)
+                    border.color: Qt.alpha(theme.fg, 0.35)
                     Text {
                         anchors.centerIn: parent
                         text: launcher.account ? launcher.account.charAt(0).toUpperCase() : "+"
@@ -212,13 +212,13 @@ Item {
                         width: Math.min(280, header.width - 520)
                         visible: width > 120
                         height: 40; radius: 20
-                        color: Qt.rgba(1, 1, 1, searchInput.activeFocus ? 0.14 : 0.08)
-                        border.color: Qt.rgba(1, 1, 1, searchInput.activeFocus ? 0.45 : 0.22)
+                        color: Qt.alpha(theme.fg, searchInput.activeFocus ? 0.14 : 0.08)
+                        border.color: Qt.alpha(theme.fg, searchInput.activeFocus ? 0.45 : 0.22)
                         TextInput {
                             id: searchInput
                             x: 18; width: parent.width - 36
                             anchors.verticalCenter: parent.verticalCenter
-                            color: "white"; font.family: root.sans; font.pixelSize: 14
+                            color: theme.text; font.family: root.sans; font.pixelSize: 14
                             onTextChanged: root.search = text
                             Text { visible: !searchInput.text; text: "Search instances"; color: root.dim; font: searchInput.font }
                             Accessible.name: "Search instances"
@@ -305,7 +305,7 @@ Item {
                                             maximumLineCount: 2
                                             elide: Text.ElideRight
                                             text: card.modelData.name
-                                            color: "white"; font.family: root.sans; font.pixelSize: 15; font.weight: Font.DemiBold
+                                            color: theme.text; font.family: root.sans; font.pixelSize: 15; font.weight: Font.DemiBold
                                         }
                                         Chip {
                                             anchors.horizontalCenter: parent.horizontalCenter
@@ -369,7 +369,7 @@ Item {
                         maximumLineCount: 2
                         elide: Text.ElideRight
                         text: root.selectedInfo.name || ""
-                        color: "white"; font.family: root.sans; font.pixelSize: 22; font.weight: Font.Bold
+                        color: theme.text; font.family: root.sans; font.pixelSize: 22; font.weight: Font.Bold
                     }
                     Text {
                         width: parent.width
@@ -396,7 +396,7 @@ Item {
                             delegate: Column {
                                 required property var modelData
                                 spacing: 2
-                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.v; color: "white"; font.family: root.sans; font.pixelSize: 15; font.weight: Font.DemiBold }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.v; color: theme.text; font.family: root.sans; font.pixelSize: 15; font.weight: Font.DemiBold }
                                 Text { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.l; color: root.dim; font.family: root.pixel; font.pixelSize: 9; font.letterSpacing: 2 }
                             }
                         }
@@ -522,7 +522,7 @@ Item {
         Text {
             anchors.centerIn: parent
             text: root.selectedInfo.running ? "STOP" : "PLAY"
-            color: "white"; font.family: root.pixel; font.pixelSize: 24; font.letterSpacing: 2
+            color: theme.text; font.family: root.pixel; font.pixelSize: 24; font.letterSpacing: 2
         }
         HoverHandler { id: playHover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: launcher.trigger(root.selectedInfo.running ? "actionKillInstance" : "actionLaunchInstance") }

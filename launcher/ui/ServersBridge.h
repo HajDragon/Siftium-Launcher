@@ -39,17 +39,23 @@ class ServersBridge : public QObject
     Q_PROPERTY(QString pixelFont READ pixelFont CONSTANT)
     /** {state: missing|notRunning|needsLogin|ready|checking, ip, dnsName}. */
     Q_PROPERTY(QVariantMap tailscale READ tailscale NOTIFY tailscaleChanged)
+    /** [{preset, ramGb, cpus, storageGb}]: lite, standard, high, ultra. */
+    Q_PROPERTY(QVariantList presets READ presets CONSTANT)
+    /** This PC: {ramGb, cpus}. */
+    Q_PROPERTY(QVariantMap machine READ machine CONSTANT)
 
 public:
     ServersBridge(ServerManager* manager, QWidget* dialogParent);
 
     /** One map per server: name, version, port, running, shared, tailscale, address,
-     * players, maxPlayers, startedAt (ms since epoch, 0 when stopped). */
+     * resources {preset, ramGb, cpus, storageGb}, players, maxPlayers, startedAt (ms since epoch, 0 when stopped). */
     QVariantList list() const;
     QVariantMap tailscale() const
     {
         return m_tailscale;
     }
+    QVariantList presets() const;
+    QVariantMap machine() const;
     /** file: URL of the Minecrafter font in <data dir>/fonts, or empty. */
     QString pixelFont() const;
 
@@ -64,6 +70,10 @@ public:
     Q_INVOKABLE void setTailscale(const QString& name, bool share);
     /** Runs `tailscale status --json` in the background. */
     Q_INVOKABLE void refreshTailscale();
+    Q_INVOKABLE void setResources(const QString& name, int ramGb, int cpus,
+                                  int storageGb);
+    /** Size of the server's folder in GB. */
+    Q_INVOKABLE double diskUsage(const QString& name) const;
     /** Returns the new server's name, empty if cancelled or failed. */
     Q_INVOKABLE QString createServer();
     /** Asks for confirmation, then deletes the server. False if cancelled. */

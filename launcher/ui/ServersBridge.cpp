@@ -40,10 +40,12 @@
 #include <QMessageBox>
 #include <QProcess>
 #include <QPushButton>
+#include <QThread>
 
 #include "Application.h"
 #include "DesktopServices.h"
 #include "FileSystem.h"
+#include "SystemInformation.h"
 #include "net/Download.h"
 #include "net/NetJob.h"
 #include "servers/PlayitManager.h"
@@ -105,6 +107,40 @@ ServersBridge::ServersBridge(ServerManager* manager, QWidget* dialogParent)
             [] { playSound("server-off.mp3"); });
 }
 
+static QVariantMap toMap(const ServerResources& r)
+{
+    return {{"preset", r.preset},
+            {"ramGb", r.ramGb},
+            {"cpus", r.cpus},
+            {"storageGb", r.storageGb}};
+}
+
+QVariantList ServersBridge::presets() const
+{
+    QVariantList result;
+    for (auto& preset : resourcePresets())
+        result << toMap(preset);
+    return result;
+}
+
+QVariantMap ServersBridge::machine() const
+{
+    return {{"ramGb", int((SystemInformation::getSystemMemoryInMiB() + 512) / 1024)},
+            {"cpus", QThread::idealThreadCount()}};
+}
+
+void ServersBridge::setResources(const QString& name, int ramGb, int cpus,
+                                 int storageGb)
+{
+    m_manager->setResources(name, {"", ramGb, cpus, storageGb});
+    emit listChanged();
+}
+
+double ServersBridge::diskUsage(const QString& name) const
+{
+    return m_manager->diskUsage(name) / double(1 << 30);
+}
+
 QVariantList ServersBridge::list() const
 {
     QVariantList result;
@@ -121,6 +157,7 @@ QVariantList ServersBridge::list() const
             {"shared", m_manager->sharesOnline(name)},
             {"tailscale", m_manager->sharesOnTailscale(name)},
             {"address", m_manager->publicAddress(name)},
+            {"resources", toMap(m_manager->resources(name))},
             {"players", m_manager->players(name)},
             {"maxPlayers", maxPlayers},
             {"startedAt", started.isValid() ? started.toMSecsSinceEpoch() : 0},
