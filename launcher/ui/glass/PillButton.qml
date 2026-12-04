@@ -85,8 +85,9 @@ Item {
         property real glow: button.glowAmount
         property point glowPos: Qt.point(button.px, button.py)
         property real hasSource: button.backdrop ? 1 : 0
-        property color tintA: button.accent ? Qt.rgba(0.04, 0.03, 0.09, 0.45) : Qt.rgba(1, 1, 1, 0.06)
-        property color tintB: button.accent ? Qt.rgba(0.04, 0.03, 0.09, 0.45) : Qt.rgba(1, 1, 1, 0.06)
+        // Light mode: the main action is a brighter glass, not a dark one.
+        property color tintA: !button.accent ? Qt.alpha(theme.fg, 0.06) : theme.mode === "light" ? Qt.rgba(1, 1, 1, 0.6) : Qt.rgba(0.04, 0.03, 0.09, 0.45)
+        property color tintB: tintA
         fragmentShader: "button.frag.qsb"
     }
 

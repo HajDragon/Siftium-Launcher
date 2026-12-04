@@ -10,9 +10,9 @@ Item {
     required property string pixel
     signal back()
 
-    readonly property color pink: "#ff8fcf"
-    readonly property color teal: "#33c9c0"
-    readonly property color tealLight: "#9ff3e6"
+    readonly property color pink: theme.pink
+    readonly property color teal: theme.teal
+    readonly property color tealLight: theme.tealLight
     readonly property color lav: theme.text
     readonly property color dim: theme.textDim
     readonly property string sans: "Segoe UI Variable Text"
@@ -50,8 +50,8 @@ Item {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 44; height: 44; radius: 22
-                color: Qt.rgba(1, 1, 1, backHover.hovered ? 0.22 : 0.10)
-                border.color: Qt.rgba(1, 1, 1, 0.3)
+                color: Qt.alpha(theme.fg, backHover.hovered ? 0.22 : 0.10)
+                border.color: Qt.alpha(theme.fg, 0.3)
                 Text { anchors.centerIn: parent; text: "‹"; color: view.lav; font.pixelSize: 28; font.family: view.sans }
                 HoverHandler { id: backHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: view.back() }
@@ -67,7 +67,7 @@ Item {
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
-                Text { text: view.instance.name || ""; color: "white"; font.family: view.sans; font.pixelSize: 24; font.weight: Font.Bold }
+                Text { text: view.instance.name || ""; color: theme.text; font.family: view.sans; font.pixelSize: 24; font.weight: Font.Bold }
                 Text {
                     text: (launcher.details(view.instance.id || "").description || "")
                     color: view.dim; font.family: view.sans; font.pixelSize: 13
@@ -113,8 +113,8 @@ Item {
             highlightMoveDuration: 220
             highlight: Rectangle {
                 radius: 18
-                color: Qt.rgba(1, 1, 1, 0.16)
-                border.color: Qt.rgba(1, 1, 1, 0.38)
+                color: Qt.alpha(theme.fg, 0.16)
+                border.color: Qt.alpha(theme.fg, 0.38)
             }
             delegate: Item {
                 id: tab
@@ -135,7 +135,7 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: tab.modelData.name.toUpperCase()
-                        color: tab.index === tabList.currentIndex ? "white" : view.dim
+                        color: tab.index === tabList.currentIndex ? theme.text : view.dim
                         font.family: view.pixel; font.pixelSize: 12; font.letterSpacing: 1
                     }
                 }
@@ -233,8 +233,8 @@ Item {
                         anchors.fill: parent
                         anchors.margins: 6
                         radius: 16
-                        color: shot.modelData.selected ? Qt.rgba(1, 0.56, 0.81, 0.22) : Qt.rgba(1, 1, 1, 0.06)
-                        border.color: shot.modelData.selected ? Qt.rgba(1, 0.56, 0.81, 0.7) : Qt.rgba(1, 1, 1, 0.12)
+                        color: shot.modelData.selected ? Qt.rgba(1, 0.56, 0.81, 0.22) : Qt.alpha(theme.fg, 0.06)
+                        border.color: shot.modelData.selected ? Qt.rgba(1, 0.56, 0.81, 0.7) : Qt.alpha(theme.fg, 0.12)
                         Image {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: 8
@@ -301,7 +301,7 @@ Item {
                         height: 40
                         radius: 12
                         color: row.modelData.selected ? Qt.rgba(1, 0.56, 0.81, 0.22)
-                             : rowHover.hovered ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.03)
+                             : rowHover.hovered ? Qt.alpha(theme.fg, 0.08) : Qt.alpha(theme.fg, 0.03)
                         border.color: row.modelData.selected ? Qt.rgba(1, 0.56, 0.81, 0.6) : "transparent"
 
                         MouseArea {
@@ -317,8 +317,8 @@ Item {
                             x: 12
                             anchors.verticalCenter: parent.verticalCenter
                             width: 24; height: 24; radius: 8
-                            color: row.modelData.checked === 1 ? Qt.rgba(0.2, 0.79, 0.75, 0.6) : Qt.rgba(1, 1, 1, 0.08)
-                            border.color: Qt.rgba(1, 1, 1, 0.4)
+                            color: row.modelData.checked === 1 ? Qt.rgba(0.2, 0.79, 0.75, 0.6) : Qt.alpha(theme.fg, 0.08)
+                            border.color: Qt.alpha(theme.fg, 0.4)
                             Text {
                                 anchors.centerIn: parent
                                 visible: row.modelData.checked === 1
@@ -346,7 +346,7 @@ Item {
                                     width: index === 0 ? table.firstColumn : table.otherColumn
                                     elide: Text.ElideRight
                                     text: modelData
-                                    color: index === 0 ? "white" : view.dim
+                                    color: index === 0 ? theme.text : view.dim
                                     font.family: view.sans; font.pixelSize: 14
                                     font.weight: index === 0 ? Font.DemiBold : Font.Normal
                                 }
@@ -407,7 +407,7 @@ Item {
                 width: notesFlick.width
                 wrapMode: TextEdit.Wrap
                 selectByMouse: true
-                color: "white"
+                color: theme.text
                 font.family: view.sans; font.pixelSize: 15
                 text: editor.kind === "notes" ? editor.text : ""
                 onTextChanged: if (activeFocus) editor.setNotes(text)

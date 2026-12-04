@@ -6,8 +6,8 @@ import QtQuick
 Item {
     id: win
 
-    readonly property color pink: "#ff8fcf"
-    readonly property color teal: "#33c9c0"
+    readonly property color pink: theme.pink
+    readonly property color teal: theme.teal
     readonly property color lav: theme.text
     readonly property color dim: theme.textDim
     readonly property string sans: "Segoe UI Variable Text"
@@ -118,8 +118,8 @@ Item {
                             anchors.fill: parent
                             visible: !card.modelData.hasFace
                             radius: 18
-                            color: Qt.rgba(1, 1, 1, 0.10)
-                            border.color: Qt.rgba(1, 1, 1, 0.25)
+                            color: Qt.alpha(theme.fg, 0.10)
+                            border.color: Qt.alpha(theme.fg, 0.25)
                             Text {
                                 anchors.centerIn: parent
                                 text: card.modelData.profileName.charAt(0).toUpperCase()
@@ -132,7 +132,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         text: card.modelData.profileName
                         elide: Text.ElideRight
-                        color: "white"; font.family: win.sans; font.pixelSize: 17; font.weight: Font.DemiBold
+                        color: theme.text; font.family: win.sans; font.pixelSize: 17; font.weight: Font.DemiBold
                     }
                     Text {
                         x: 12; y: 178; width: parent.width - 24
@@ -304,11 +304,11 @@ Item {
                         width: parent.width; elide: Text.ElideMiddle
                     }
                     Text {
-                        text: accounts.loginCode; color: "white"
+                        text: accounts.loginCode; color: theme.text
                         font.family: "Cascadia Mono"; font.pixelSize: 34; font.letterSpacing: 4
                     }
                     Rectangle {
-                        width: parent.width; height: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.12)
+                        width: parent.width; height: 6; radius: 3; color: Qt.alpha(theme.fg, 0.12)
                         Rectangle {
                             height: parent.height; radius: 3; color: win.pink
                             width: parent.width * Math.max(0, 1 - (win.now - codeStarted.value) / (accounts.loginExpires * 1000 || 1))
@@ -336,12 +336,12 @@ Item {
                 }
                 Rectangle {
                     width: parent.width; height: 40; radius: 14
-                    color: Qt.rgba(1, 1, 1, offlineName.activeFocus ? 0.14 : 0.07)
-                    border.color: Qt.rgba(1, 1, 1, offlineName.activeFocus ? 0.45 : 0.18)
+                    color: Qt.alpha(theme.fg, offlineName.activeFocus ? 0.14 : 0.07)
+                    border.color: Qt.alpha(theme.fg, offlineName.activeFocus ? 0.45 : 0.18)
                     TextInput {
                         id: offlineName
                         x: 14; width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter
-                        color: "white"; font.family: win.sans; font.pixelSize: 14
+                        color: theme.text; font.family: win.sans; font.pixelSize: 14
                         selectByMouse: true; clip: true
                         onAccepted: if (addOfflineBtn.enabled) addOfflineBtn.clicked()
                         Text {
@@ -354,8 +354,8 @@ Item {
                     spacing: 10
                     Rectangle {
                         width: 22; height: 22; radius: 7
-                        color: ignoreGuide.checked ? win.teal : Qt.rgba(1, 1, 1, 0.08)
-                        border.color: Qt.rgba(1, 1, 1, 0.3)
+                        color: ignoreGuide.checked ? win.teal : Qt.alpha(theme.fg, 0.08)
+                        border.color: Qt.alpha(theme.fg, 0.3)
                         property bool checked: false
                         id: ignoreGuide
                         Text { anchors.centerIn: parent; visible: parent.checked; text: "✓"; color: "#1a1030"; font.pixelSize: 15 }
@@ -391,13 +391,13 @@ Item {
                     delegate: Rectangle {
                         required property var modelData
                         width: popupColumn.width; height: 40; radius: 14
-                        color: Qt.rgba(1, 1, 1, input.activeFocus ? 0.14 : 0.07)
-                        border.color: Qt.rgba(1, 1, 1, input.activeFocus ? 0.45 : 0.18)
+                        color: Qt.alpha(theme.fg, input.activeFocus ? 0.14 : 0.07)
+                        border.color: Qt.alpha(theme.fg, input.activeFocus ? 0.45 : 0.18)
                         TextInput {
                             id: input
                             objectName: modelData.id
                             x: 14; width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter
-                            color: "white"; font.family: win.sans; font.pixelSize: 14
+                            color: theme.text; font.family: win.sans; font.pixelSize: 14
                             echoMode: modelData.id === "pass" ? TextInput.Password : TextInput.Normal
                             selectByMouse: true; clip: true
                             onTextChanged: authlibValues[modelData.id] = text

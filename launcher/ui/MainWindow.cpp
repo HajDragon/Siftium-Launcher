@@ -1363,15 +1363,46 @@ void MainWindow::setupGlassUi()
     m_launcher = new LauncherBridge(this);
 
     auto quick = new QQuickView;
-    quick->setColor(QColor("#1a1030"));
     quick->setResizeMode(QQuickView::SizeRootObjectToView);
     quick->engine()->addImageProvider("instanceicon", new InstanceIconProvider);
     quick->rootContext()->setContextProperty("launcher", m_launcher);
-    // Look of the glass UI in one place: change these to restyle all text.
+    // Look of the glass UI in one place. `mode` is siftium (the night sky),
+    // dark or light; QML sets theme.mode and the colours follow.
     auto theme = new QQmlPropertyMap(this);
-    theme->insert("text", QColor("#ffffff"));         // main text colour
-    theme->insert("textDim", QColor(255, 255, 255, 204)); // secondary text
-    theme->insert("menuBoost", 4);                    // extra px for menu entries
+    theme->insert("menuBoost", 4);  // extra px for menu entries
+    auto settings = APPLICATION->settings();
+    settings->registerSetting("GlassMode", QString("siftium"));
+    auto applyMode = [theme, quick](QString mode)
+    {
+        if (mode != "dark" && mode != "light")
+            mode = "siftium";
+        bool light = mode == "light";
+        QColor ink = light ? QColor("#1a1030") : QColor("#ffffff");
+        theme->insert("mode", mode);
+        theme->insert("text", ink);  // main text colour
+        theme->insert("textDim", QColor(ink.red(), ink.green(), ink.blue(), light ? 178 : 204));
+        theme->insert("fg", ink);  // base of the faint fills and outlines
+        theme->insert("pink", QColor(light ? "#c9529b" : "#ff8fcf"));
+        theme->insert("teal", QColor(light ? "#1b8f9c" : "#33c9c0"));
+        theme->insert("tealLight", QColor(light ? "#137a86" : "#9ff3e6"));
+        // Backdrop gradient, top to bottom.
+        QStringList sky = light ? QStringList{"#fbf8ff", "#f2e9ff", "#e3f4f2"}
+                          : mode == "dark" ? QStringList{"#16171d", "#0d0e12", "#0f1519"}
+                                           : QStringList{"#2a1747", "#1a1030", "#10233a"};
+        theme->insert("skyTop", QColor(sky[0]));
+        theme->insert("skyMid", QColor(sky[1]));
+        theme->insert("skyBottom", QColor(sky[2]));
+        quick->setColor(QColor(sky[1]));
+    };
+    applyMode(settings->get("GlassMode").toString());
+    connect(theme, &QQmlPropertyMap::valueChanged, this,
+            [settings, applyMode](const QString& key, const QVariant& value)
+            {
+                if (key != "mode")
+                    return;
+                applyMode(value.toString());
+                settings->set("GlassMode", value.toString());
+            });
     quick->rootContext()->setContextProperty("theme", theme);
     auto editor = new EditorBridge(this);
     quick->engine()->addImageProvider("editor", new EditorImageProvider(editor));

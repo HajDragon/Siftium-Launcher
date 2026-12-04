@@ -1,25 +1,30 @@
 import QtQuick
 import QtQuick.Effects
 
-// The backdrop behind the liquid glass: the Siftium night sky (gradient,
-// drifting brand glows, twinkling sparkles, floating mascot) or, when the user
-// picked one in Settings, a wallpaper image (`wallpaper` bridge) with dim/blur.
+// The backdrop behind the liquid glass. By theme.mode: the Siftium night sky
+// (gradient, drifting brand glows, twinkling sparkles, floating mascot), or the
+// calmer dark and light scenes (glows and rising sparkles). When the user
+// picked one in Settings, a wallpaper image (`wallpaper` bridge) with dim/blur
+// replaces the painted scene.
 Item {
     id: sky
-    readonly property bool night: wallpaper.source === ""
+    readonly property bool painted: wallpaper.source === ""
+    readonly property bool siftium: painted && theme.mode === "siftium"
+    readonly property bool calm: painted && theme.mode !== "siftium"
+    readonly property bool light: theme.mode === "light"
 
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#2a1747" }
-            GradientStop { position: 0.6; color: "#1a1030" }
-            GradientStop { position: 1.0; color: "#10233a" }
+            GradientStop { position: 0.0; color: theme.skyTop; Behavior on color { ColorAnimation { duration: 500 } } }
+            GradientStop { position: 0.6; color: theme.skyMid; Behavior on color { ColorAnimation { duration: 500 } } }
+            GradientStop { position: 1.0; color: theme.skyBottom; Behavior on color { ColorAnimation { duration: 500 } } }
         }
     }
 
     Image {
         id: photo
-        visible: !sky.night
+        visible: !sky.painted
         anchors.fill: parent
         source: wallpaper.source
         asynchronous: true
@@ -29,16 +34,17 @@ Item {
         layer.effect: MultiEffect { blurEnabled: true; blur: wallpaper.blur; blurMax: 48; autoPaddingEnabled: false }
     }
     Rectangle {
-        visible: !sky.night
+        visible: !sky.painted
         anchors.fill: parent
         color: "black"
         opacity: wallpaper.dim
     }
 
+    // Drifting glows: bright brand colours at night, softer in dark and light.
     Item {
-        visible: sky.night
+        visible: sky.painted
         anchors.fill: parent
-        layer.enabled: sky.night
+        layer.enabled: sky.painted
         layer.effect: MultiEffect { blurEnabled: true; blur: 1.0; blurMax: 64 }
         Repeater {
             model: [
@@ -55,7 +61,8 @@ Item {
                 height: width
                 radius: width / 2
                 color: modelData.c
-                opacity: 0.55
+                opacity: sky.siftium ? 0.55 : sky.light ? 0.30 : 0.16
+                Behavior on opacity { NumberAnimation { duration: 500 } }
                 x: (modelData.x0 + modelData.dx * Math.sin(phase)) * sky.width
                 y: (modelData.y0 + modelData.dy * Math.cos(phase)) * sky.height
                 NumberAnimation on phase {
@@ -67,8 +74,9 @@ Item {
         }
     }
 
+    // Night sky: twinkling sparkles in place.
     Repeater {
-        model: sky.night ? 26 : 0
+        model: sky.siftium ? 26 : 0
         delegate: Text {
             required property int index
             readonly property real seed: Math.abs(Math.sin(index * 12.9898) * 43758.5453) % 1
@@ -87,8 +95,32 @@ Item {
         }
     }
 
+    // Dark and light: sparkles rise slowly and fade, like dust in light.
+    Repeater {
+        model: sky.calm ? 18 : 0
+        delegate: Text {
+            id: mote
+            required property int index
+            readonly property real seed: Math.abs(Math.sin(index * 12.9898) * 43758.5453) % 1
+            readonly property real seed2: Math.abs(Math.sin(index * 78.233) * 12345.678) % 1
+            property real rise: 0
+            x: seed * sky.width + 18 * Math.sin(rise * Math.PI * 2 + seed * 6)
+            y: sky.height * (1.05 - ((seed2 + rise) % 1) * 1.1)
+            text: "✦"
+            color: sky.light ? (index % 2 ? "#e07ab8" : "#2fb3aa") : (index % 3 === 0 ? "#9ff3e6" : "#ffffff")
+            font.pixelSize: 7 + Math.round(seed * 11)
+            opacity: (sky.light ? 0.55 : 0.4) * Math.sin(((seed2 + rise) % 1) * Math.PI)
+            NumberAnimation on rise {
+                from: 0; to: 1
+                duration: 26000 + mote.seed * 22000
+                loops: Animation.Infinite
+            }
+        }
+    }
+
+    // Night sky: the mascot bobs bottom right.
     Image {
-        visible: sky.night
+        visible: sky.siftium
         source: "assets/siftium-spinner.svg"
         sourceSize: Qt.size(560, 560)
         width: 560; height: 560
