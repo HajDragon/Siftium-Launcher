@@ -5,9 +5,9 @@ import QtQuick
 Item {
     id: win
 
-    readonly property color pink: "#ff8fcf"
-    readonly property color teal: "#33c9c0"
-    readonly property color tealLight: "#9ff3e6"
+    readonly property color pink: theme.pink
+    readonly property color teal: theme.teal
+    readonly property color tealLight: theme.tealLight
     readonly property color lav: theme.text
     readonly property color dim: theme.textDim
     readonly property string sans: "Segoe UI Variable Text"
@@ -51,7 +51,7 @@ Item {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: about.name.toUpperCase()
-                        color: "white"; font.family: win.pixel; font.pixelSize: 30; font.letterSpacing: 3
+                        color: theme.text; font.family: win.pixel; font.pixelSize: 30; font.letterSpacing: 3
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter

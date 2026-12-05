@@ -7,8 +7,8 @@ import QtQuick.Effects
 Flickable {
     id: view
     required property string sans
-    readonly property color teal: "#33c9c0"
-    readonly property color tealLight: "#9ff3e6"
+    readonly property color teal: theme.teal
+    readonly property color tealLight: theme.tealLight
     readonly property color dimText: theme.textDim
 
     contentHeight: column.height + 8
@@ -20,13 +20,69 @@ Flickable {
         width: view.width
         spacing: 14
 
+        // ---------- mode: colours of the whole UI ----------
+        Rectangle {
+            width: parent.width
+            height: 118
+            radius: 20
+            color: Qt.alpha(theme.fg, 0.07)
+            border.color: Qt.alpha(theme.fg, 0.12)
+
+            Text {
+                x: 18; y: 16
+                text: "Mode"
+                color: theme.text; font.family: view.sans; font.pixelSize: 14; font.weight: Font.DemiBold
+            }
+            Row {
+                x: 18; y: 46
+                spacing: 12
+                Repeater {
+                    model: [
+                        { id: "siftium", name: "Siftium", top: "#2a1747", bottom: "#10233a", dot: "#ff8fcf" },
+                        { id: "dark", name: "Dark", top: "#16171d", bottom: "#0f1519", dot: "#9ff3e6" },
+                        { id: "light", name: "Light", top: "#fbf8ff", bottom: "#e3f4f2", dot: "#c9529b" }
+                    ]
+                    delegate: Rectangle {
+                        id: modeTile
+                        required property var modelData
+                        readonly property bool active: theme.mode === modelData.id
+                        width: 150; height: 52; radius: 16
+                        color: Qt.alpha(theme.fg, modeHover.hovered ? 0.12 : 0.05)
+                        border.width: active ? 2 : 1
+                        border.color: active ? view.teal : Qt.alpha(theme.fg, 0.2)
+                        Rectangle {
+                            x: 10; anchors.verticalCenter: parent.verticalCenter
+                            width: 32; height: 32; radius: 10
+                            border.color: Qt.rgba(0.5, 0.5, 0.5, 0.4)
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: modeTile.modelData.top }
+                                GradientStop { position: 1; color: modeTile.modelData.bottom }
+                            }
+                            Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: modeTile.modelData.dot }
+                        }
+                        Text {
+                            x: 54; anchors.verticalCenter: parent.verticalCenter
+                            text: modeTile.modelData.name
+                            color: modeTile.active ? theme.text : view.dimText
+                            font.family: view.sans; font.pixelSize: 14; font.weight: Font.DemiBold
+                        }
+                        HoverHandler { id: modeHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: theme.mode = modeTile.modelData.id }
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modeTile.modelData.name + " mode"
+                        Accessible.checked: modeTile.active
+                    }
+                }
+            }
+        }
+
         // ---------- pictures ----------
         Rectangle {
             width: parent.width
             height: grid.height + 36
             radius: 20
-            color: Qt.rgba(1, 1, 1, 0.07)
-            border.color: Qt.rgba(1, 1, 1, 0.12)
+            color: Qt.alpha(theme.fg, 0.07)
+            border.color: Qt.alpha(theme.fg, 0.12)
 
             Flow {
                 id: grid
@@ -53,9 +109,9 @@ Flickable {
                             visible: tile.modelData.thumb === ""
                             width: 188; height: 118; radius: 16
                             gradient: Gradient {
-                                GradientStop { position: 0.0; color: "#2a1747" }
-                                GradientStop { position: 0.6; color: "#1a1030" }
-                                GradientStop { position: 1.0; color: "#10233a" }
+                                GradientStop { position: 0.0; color: theme.skyTop }
+                                GradientStop { position: 0.6; color: theme.skyMid }
+                                GradientStop { position: 1.0; color: theme.skyBottom }
                             }
                             Text {
                                 anchors.centerIn: parent
@@ -76,13 +132,13 @@ Flickable {
                             width: 188; height: 118; radius: 16
                             color: "transparent"
                             border.width: tile.active ? 3 : 1
-                            border.color: tile.active ? view.teal : Qt.rgba(1, 1, 1, tileHover.hovered ? 0.4 : 0.18)
+                            border.color: tile.active ? view.teal : Qt.alpha(theme.fg, tileHover.hovered ? 0.4 : 0.18)
                         }
                         Text {
                             y: 122; width: 188
                             text: tile.modelData.name
                             elide: Text.ElideRight
-                            color: tile.active ? "white" : view.dimText
+                            color: tile.active ? theme.text : view.dimText
                             font.family: view.sans; font.pixelSize: 12
                         }
                         HoverHandler { id: tileHover; cursorShape: Qt.PointingHandCursor }
@@ -92,7 +148,7 @@ Flickable {
                             visible: tile.modelData.id === "custom"
                             x: 188 - 34; y: 8; width: 26; height: 26; radius: 13
                             color: Qt.rgba(0, 0, 0, removeHover.hovered ? 0.75 : 0.55)
-                            border.color: Qt.rgba(1, 1, 1, 0.5)
+                            border.color: Qt.alpha(theme.fg, 0.5)
                             Text { anchors.centerIn: parent; text: "✕"; color: "white"; font.pixelSize: 12 }
                             HoverHandler { id: removeHover; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: wallpaper.removeCustom() }
@@ -109,13 +165,13 @@ Flickable {
                     width: 188; height: 118 + 26
                     Rectangle {
                         width: 188; height: 118; radius: 16
-                        color: Qt.rgba(1, 1, 1, addHover.hovered ? 0.12 : 0.06)
-                        border.color: Qt.rgba(1, 1, 1, 0.3)
+                        color: Qt.alpha(theme.fg, addHover.hovered ? 0.12 : 0.06)
+                        border.color: Qt.alpha(theme.fg, 0.3)
                         Text {
                             anchors.centerIn: parent
                             horizontalAlignment: Text.AlignHCenter
                             text: "+\nAdd your own image"
-                            color: "white"; font.family: view.sans; font.pixelSize: 14
+                            color: theme.text; font.family: view.sans; font.pixelSize: 14
                         }
                     }
                     HoverHandler { id: addHover; cursorShape: Qt.PointingHandCursor }
@@ -140,8 +196,8 @@ Flickable {
             width: parent.width
             height: sliders.height + 36
             radius: 20
-            color: Qt.rgba(1, 1, 1, 0.07)
-            border.color: Qt.rgba(1, 1, 1, 0.12)
+            color: Qt.alpha(theme.fg, 0.07)
+            border.color: Qt.alpha(theme.fg, 0.12)
 
             Column {
                 id: sliders
@@ -161,7 +217,7 @@ Flickable {
                         readonly property real value: { wallpaper.dim; wallpaper.blur; return modelData.get() }
                         Text {
                             text: slider.modelData.label
-                            color: "white"; font.family: view.sans; font.pixelSize: 14
+                            color: theme.text; font.family: view.sans; font.pixelSize: 14
                         }
                         Text {
                             anchors.right: parent.right
@@ -171,7 +227,7 @@ Flickable {
                         Rectangle {
                             id: track
                             y: 28; width: parent.width; height: 6; radius: 3
-                            color: Qt.rgba(1, 1, 1, 0.18)
+                            color: Qt.alpha(theme.fg, 0.18)
                             Rectangle {
                                 width: handle.x + handle.width / 2; height: parent.height; radius: 3
                                 color: view.teal

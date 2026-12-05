@@ -31,6 +31,23 @@
 
 class PlayitManager;
 
+/** RAM, CPU cores and disk space a server may use. */
+struct ServerResources
+{
+    QString preset = "lite";  // lite, standard, high, ultra or custom
+    int ramGb = 2;
+    int cpus = 2;
+    int storageGb = 10;
+};
+/** The four presets: lite, standard, high, ultra. */
+QList<ServerResources> resourcePresets();
+/** Resources stored in siftium-server.json; lite when unset. */
+ServerResources resourcesFromMetadata(const QJsonObject& metadata);
+/** Clamps the values and names the matching preset, else "custom". */
+ServerResources normalizeResources(ServerResources resources);
+/** JVM options for the resources: heap size and usable cores. */
+QStringList resourceArgs(const ServerResources& resources);
+
 /**
  * Dedicated Minecraft servers, a C++ port of the core of auto-mcs
  * (create, list, start, stop). Each server is a folder under "servers/" in
@@ -77,6 +94,11 @@ public:
     /** Whether the server's Tailscale address is shown for sharing. */
     bool sharesOnTailscale(const QString& name) const;
     void setSharesOnTailscale(const QString& name, bool share);
+    ServerResources resources(const QString& name) const;
+    void setResources(const QString& name, const ServerResources& resources);
+    /** Bytes used by the server's folder (world, mods, logs...). */
+    qint64 diskUsage(const QString& name) const;
+
     /** Public address while the server is shared, else empty. */
     QString publicAddress(const QString& name) const;
     /** Marks a running server as shared at this address and runs the agent. */

@@ -8,9 +8,9 @@ Item {
     id: win
 
     // Siftium palette.
-    readonly property color pink: "#ff8fcf"
-    readonly property color teal: "#33c9c0"
-    readonly property color tealLight: "#9ff3e6"
+    readonly property color pink: theme.pink
+    readonly property color teal: theme.teal
+    readonly property color tealLight: theme.tealLight
     readonly property color lav: theme.text
     readonly property color dim: theme.textDim
     readonly property color night: "#1a1030"
@@ -22,14 +22,15 @@ Item {
     FontLoader { id: pixelLoader; source: servers.pixelFont }
 
     property string current: ""   // selected server, "" = home grid
-    property int tab: 0           // 0 console, 1 properties, 2 share
+    property int tab: 0           // 0 console, 1 properties, 2 resources, 3 share
     property double now: Date.now()
     Timer { interval: 1000; running: true; repeat: true; onTriggered: win.now = Date.now() }
 
     function info(name) {
         for (const s of servers.list)
             if (s.name === name) return s;
-        return { name: "", version: "", port: 0, running: false, shared: false, tailscale: false, address: "", players: 0, maxPlayers: 20, startedAt: 0 };
+        return { name: "", version: "", port: 0, running: false, shared: false, tailscale: false, address: "", players: 0, maxPlayers: 20, startedAt: 0,
+                 resources: { preset: "lite", ramGb: 2, cpus: 2, storageGb: 10 } };
     }
     readonly property var sel: { servers.list; return info(current) }
     function uptime(startedAt) {
@@ -67,11 +68,46 @@ Item {
     }
 
     // ---------- properties ----------
+    // Rows: key, value, kind (bool, choice, number, text), order (file order).
     ListModel { id: propModel }
+    readonly property var choices: ({
+        "difficulty": ["peaceful", "easy", "normal", "hard"],
+        "gamemode": ["survival", "creative", "adventure", "spectator"],
+        "level-type": ["minecraft:normal", "minecraft:flat", "minecraft:large_biomes", "minecraft:amplified", "minecraft:single_biome_surface"],
+        "region-file-compression": ["deflate", "lz4", "none"]
+    })
+    // Fixed at load, so typing "true" into a text value doesn't swap its editor.
+    function kindOf(key, value) {
+        if (value === "true" || value === "false") return "bool";
+        if (choices[key] && choices[key].indexOf(value) >= 0) return "choice";
+        if (/^-?\d+$/.test(value)) return "number";
+        return "text";
+    }
     function loadProperties() {
         propModel.clear();
-        for (const p of servers.properties(current))
-            propModel.append(p);
+        const list = servers.properties(current);
+        for (let i = 0; i < list.length; ++i)
+            propModel.append({ key: list[i].key, value: list[i].value, kind: kindOf(list[i].key, list[i].value), order: i });
+        reorder();
+    }
+    // "max players" finds max-players.
+    property string query: ""
+    onQueryChanged: reorder()
+    function rank(key) {
+        return !query ? 0 : key.startsWith(query) ? 0 : key.indexOf(query) >= 0 ? 1 : 2;
+    }
+    // Matches move to the top (prefix matches first); the rest keep file order below.
+    function reorder() {
+        const rows = [];
+        for (let i = 0; i < propModel.count; ++i)
+            rows.push({ key: propModel.get(i).key, rank: rank(propModel.get(i).key), order: propModel.get(i).order });
+        rows.sort((a, b) => a.rank - b.rank || a.order - b.order);
+        for (let i = 0; i < rows.length; ++i) {
+            let j = i;
+            while (propModel.get(j).key !== rows[i].key) ++j;
+            if (j !== i) propModel.move(j, i, 1);
+        }
+        propGrid.positionViewAtBeginning();
     }
     function saveProperties() {
         const values = [];
@@ -79,6 +115,81 @@ Item {
             values.push({ key: propModel.get(i).key, value: propModel.get(i).value });
         if (servers.saveProperties(current, values))
             savedNote.show();
+    }
+
+    // ---------- resources ----------
+    property real diskGb: 0
+
+    // - value + for whole numbers; `edited` gets the clamped new value.
+    component Stepper: Rectangle {
+        id: stepper
+        property int value: 0
+        property int from: 1
+        property int to: 9999
+        property int step: 1
+        property string unit: ""
+        property string label: ""
+        signal edited(int value)
+        function push(v) { v = Math.max(from, Math.min(to, v)); if (v !== value) edited(v) }
+        width: 196; height: 40; radius: 20
+        color: Qt.alpha(theme.fg, 0.08)
+        border.color: Qt.alpha(theme.fg, valueField.activeFocus ? 0.45 : 0.22)
+        Repeater {
+            model: [{ t: "\u2212", d: -1 }, { t: "+", d: 1 }]
+            delegate: Rectangle {
+                required property var modelData
+                x: modelData.d < 0 ? 4 : stepper.width - 36; y: 4
+                width: 32; height: 32; radius: 16
+                color: Qt.alpha(theme.fg, stepHover.hovered ? 0.2 : 0.08)
+                opacity: (modelData.d < 0 ? stepper.value > stepper.from : stepper.value < stepper.to) ? 1 : 0.35
+                Text { anchors.centerIn: parent; text: modelData.t; color: theme.text; font.family: "Segoe UI Variable Text"; font.pixelSize: 20 }
+                HoverHandler { id: stepHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: stepper.push(stepper.value + modelData.d * stepper.step) }
+                Accessible.role: Accessible.Button
+                Accessible.name: (modelData.d < 0 ? "Less " : "More ") + stepper.label
+            }
+        }
+        TextInput {
+            id: valueField
+            anchors.centerIn: parent
+            width: stepper.width - 80
+            horizontalAlignment: TextInput.AlignHCenter
+            text: stepper.value + (activeFocus ? "" : stepper.unit)
+            validator: RegularExpressionValidator { regularExpression: /-?\d{0,6}( ?[A-Za-z]*)/ }
+            color: theme.text; font.family: "Segoe UI Variable Text"; font.pixelSize: 15; font.weight: Font.DemiBold
+            selectByMouse: true
+            onEditingFinished: {
+                const v = parseInt(text);
+                text = Qt.binding(() => stepper.value + (activeFocus ? "" : stepper.unit));
+                if (!isNaN(v)) stepper.push(v);
+            }
+            Accessible.name: stepper.label
+        }
+        WheelHandler { onWheel: event => stepper.push(stepper.value + (event.angleDelta.y > 0 ? 1 : -1) * stepper.step) }
+    }
+
+    // On/off switch, the one the Share tab uses.
+    component Toggle: Rectangle {
+        id: toggle
+        property bool on: false
+        property string label: ""
+        signal toggled()
+        width: 64; height: 34; radius: 17
+        color: on ? Qt.rgba(0.2, 0.79, 0.75, 0.55) : Qt.alpha(theme.fg, 0.12)
+        border.color: Qt.alpha(theme.fg, 0.35)
+        Rectangle {
+            width: toggle.height - 8; height: width; radius: width / 2
+            y: 4
+            x: toggle.on ? toggle.width - width - 4 : 4
+            color: "white"
+            Behavior on x { SpringAnimation { spring: 4; damping: 0.35 } }
+        }
+        TapHandler { onTapped: toggle.toggled() }
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: label
+        Accessible.checked: on
+        Accessible.onToggleAction: toggled()
     }
 
     // ===================================================================
@@ -105,8 +216,8 @@ Item {
                     visible: win.current !== ""
                     anchors.verticalCenter: parent.verticalCenter
                     width: 44; height: 44; radius: 22
-                    color: Qt.rgba(1, 1, 1, backHover.hovered ? 0.22 : 0.10)
-                    border.color: Qt.rgba(1, 1, 1, 0.3)
+                    color: Qt.alpha(theme.fg, backHover.hovered ? 0.22 : 0.10)
+                    border.color: Qt.alpha(theme.fg, 0.3)
                     Text { anchors.centerIn: parent; text: "‹"; color: win.lav; font.pixelSize: 28; font.family: win.sans }
                     HoverHandler { id: backHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: win.current = "" }
@@ -222,7 +333,7 @@ Item {
                                 spacing: 10
                                 Text {
                                     text: card.modelData.players
-                                    color: "white"; font.family: win.pixel; font.pixelSize: 52
+                                    color: theme.text; font.family: win.pixel; font.pixelSize: 52
                                 }
                                 Text {
                                     anchors.bottom: parent.bottom
@@ -346,12 +457,12 @@ Item {
                         model: [
                             { v: String(win.sel.players), l: "OF " + win.sel.maxPlayers + " PLAYERS" },
                             { v: win.uptime(win.sel.startedAt), l: "UPTIME" },
-                            { v: "2 GB", l: "MEMORY" }
+                            { v: win.sel.resources.ramGb + " GB", l: "MEMORY" }
                         ]
                         delegate: Column {
                             required property var modelData
                             spacing: 2
-                            Text { text: modelData.v; color: "white"; font.family: win.pixel; font.pixelSize: 24 }
+                            Text { text: modelData.v; color: theme.text; font.family: win.pixel; font.pixelSize: 24 }
                             Text { text: modelData.l; color: win.dim; font.family: win.pixel; font.pixelSize: 10; font.letterSpacing: 2 }
                         }
                     }
@@ -372,7 +483,7 @@ Item {
                         x: 18
                         anchors.verticalCenter: parent.verticalCenter
                         Text { text: "PLAYERS JOIN AT"; color: win.pink; font.family: win.pixel; font.pixelSize: 9; font.letterSpacing: 2 }
-                        Text { id: addr; text: win.sel.address; color: "white"; font.family: win.sans; font.pixelSize: 15; font.weight: Font.DemiBold }
+                        Text { id: addr; text: win.sel.address; color: theme.text; font.family: win.sans; font.pixelSize: 15; font.weight: Font.DemiBold }
                     }
                     PillButton {
                         id: copy
@@ -392,7 +503,7 @@ Item {
                 id: tabsBar
                 backdrop: sky
                 x: 16; y: 304
-                width: 3 * 150 + 12
+                width: 4 * 150 + 12
                 height: 58
                 radius: 29
                 tint: Qt.rgba(0.12, 0.07, 0.20, 0.30)
@@ -407,13 +518,13 @@ Item {
                     bevel: 23
                     strength: 28
                     frost: 2
-                    tint: Qt.rgba(1, 1, 1, 0.16)
+                    tint: Qt.alpha(theme.fg, 0.16)
                     Behavior on x { SpringAnimation { spring: 3.2; damping: 0.28; epsilon: 0.2 } }
                 }
                 Row {
                     x: 6; y: 6
                     Repeater {
-                        model: ["CONSOLE", "PROPERTIES", "SHARE"]
+                        model: ["CONSOLE", "PROPERTIES", "RESOURCES", "SHARE"]
                         delegate: Item {
                             required property string modelData
                             required property int index
@@ -421,13 +532,14 @@ Item {
                             Text {
                                 anchors.centerIn: parent
                                 text: modelData
-                                color: win.tab === index ? "white" : win.dim
+                                color: win.tab === index ? theme.text : win.dim
                                 font.family: win.pixel; font.pixelSize: 13; font.letterSpacing: 2
                             }
                             TapHandler {
                                 onTapped: {
                                     win.tab = index;
                                     if (index === 1) win.loadProperties();
+                                    if (index === 2) win.diskGb = servers.diskUsage(win.current);
                                 }
                             }
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -487,10 +599,10 @@ Item {
                             font.family: win.mono
                             font.pixelSize: 13
                             color: line.startsWith("[Siftium]") ? win.tealLight
-                                 : line.startsWith(">") ? "#ffd27a"
+                                 : line.startsWith(">") ? (theme.mode === "light" ? "#9a6400" : "#ffd27a")
                                  : line.indexOf(" joined the game") >= 0 || line.indexOf("]: <") >= 0 ? win.pink
-                                 : line.indexOf("WARN") >= 0 || line.indexOf("ERROR") >= 0 ? "#ffb08a"
-                                 : "#e9e3f5"
+                                 : line.indexOf("WARN") >= 0 || line.indexOf("ERROR") >= 0 ? (theme.mode === "light" ? "#b2472a" : "#ffb08a")
+                                 : win.lav
                         }
                         Text {
                             visible: logView.count === 0
@@ -506,8 +618,8 @@ Item {
                         anchors.bottom: parent.bottom
                         height: 48
                         radius: 24
-                        color: Qt.rgba(1, 1, 1, input.activeFocus ? 0.14 : 0.08)
-                        border.color: Qt.rgba(1, 1, 1, input.activeFocus ? 0.45 : 0.22)
+                        color: Qt.alpha(theme.fg, input.activeFocus ? 0.14 : 0.08)
+                        border.color: Qt.alpha(theme.fg, input.activeFocus ? 0.45 : 0.22)
                         Text {
                             x: 20; anchors.verticalCenter: parent.verticalCenter
                             text: "›"; color: win.pink; font.pixelSize: 22; font.family: win.sans
@@ -517,7 +629,7 @@ Item {
                             x: 42
                             width: parent.width - 60
                             anchors.verticalCenter: parent.verticalCenter
-                            color: "white"
+                            color: theme.text
                             font.family: win.mono
                             font.pixelSize: 14
                             enabled: win.sel.running
@@ -545,14 +657,16 @@ Item {
                         id: search
                         width: 320; height: 40; radius: 20
                         visible: propModel.count > 0
-                        color: Qt.rgba(1, 1, 1, 0.08)
-                        border.color: Qt.rgba(1, 1, 1, 0.22)
+                        color: Qt.alpha(theme.fg, 0.08)
+                        border.color: Qt.alpha(theme.fg, filter.activeFocus ? 0.45 : 0.22)
                         TextInput {
                             id: filter
                             x: 18; width: parent.width - 36
                             anchors.verticalCenter: parent.verticalCenter
-                            color: "white"; font.family: win.sans; font.pixelSize: 14
+                            color: win.lav; font.family: win.sans; font.pixelSize: 14
+                            onTextChanged: win.query = text.trim().toLowerCase().replace(/\s+/g, "-")
                             Text { visible: !filter.text; text: "Search properties"; color: win.dim; font: filter.font }
+                            Accessible.name: "Search properties"
                         }
                     }
                     Text {
@@ -585,46 +699,267 @@ Item {
                     }
 
                     GridView {
+                        id: propGrid
                         anchors.fill: parent
                         anchors.topMargin: 58
                         clip: true
-                        cellWidth: width / Math.max(1, Math.floor(width / 380))
+                        cellWidth: width / Math.max(1, Math.floor(width / 420))
                         cellHeight: 54
                         model: propModel
+                        move: Transition { NumberAnimation { properties: "x,y"; duration: 240; easing.type: Easing.OutCubic } }
+                        moveDisplaced: Transition { NumberAnimation { properties: "x,y"; duration: 240; easing.type: Easing.OutCubic } }
                         delegate: Item {
                             id: prop
                             required property int index
                             required property string key
                             required property string value
+                            required property string kind
+                            readonly property bool hit: win.query !== "" && win.rank(key) < 2
+                            readonly property var options: kind === "choice" ? win.choices[key] : []
+                            function set(v) { propModel.setProperty(index, "value", String(v)) }
                             width: GridView.view.cellWidth
-                            height: visible ? 54 : 0
-                            visible: !filter.text || key.indexOf(filter.text.toLowerCase()) >= 0
+                            height: 54
+                            opacity: win.query === "" || hit ? 1 : 0.45
+                            Behavior on opacity { NumberAnimation { duration: 200 } }
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: 5
                                 radius: 14
-                                color: Qt.rgba(1, 1, 1, valueInput.activeFocus ? 0.12 : 0.06)
-                                border.color: Qt.rgba(1, 1, 1, valueInput.activeFocus ? 0.4 : 0.12)
+                                color: prop.hit ? Qt.alpha(win.pink, 0.14) : Qt.alpha(theme.fg, valueInput.activeFocus ? 0.12 : 0.06)
+                                border.color: prop.hit ? Qt.alpha(win.pink, 0.6) : Qt.alpha(theme.fg, valueInput.activeFocus ? 0.4 : 0.12)
                                 Text {
                                     x: 14; anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width * 0.5 - 14
+                                    width: parent.width - editors.width - 40
                                     elide: Text.ElideRight
-                                    text: prop.key; color: win.dim; font.family: win.mono; font.pixelSize: 13
+                                    text: prop.key; color: prop.hit ? win.lav : win.dim; font.family: win.mono; font.pixelSize: 13
                                 }
-                                TextInput {
-                                    id: valueInput
+                                Item {
+                                    id: editors
                                     anchors.right: parent.right
-                                    anchors.rightMargin: 14
+                                    anchors.rightMargin: 8
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width * 0.45
-                                    horizontalAlignment: TextInput.AlignRight
-                                    clip: true
-                                    text: prop.value
-                                    color: "white"; font.family: win.sans; font.pixelSize: 14
-                                    onTextEdited: propModel.setProperty(prop.index, "value", text)
-                                    Accessible.name: prop.key
+                                    width: prop.kind === "bool" ? 52 : prop.kind === "number" ? 150 : Math.min(200, prop.width * 0.5)
+                                    height: 32
+
+                                    // true / false
+                                    Toggle {
+                                        visible: prop.kind === "bool"
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.right: parent.right
+                                        width: 52; height: 28; radius: 14
+                                        on: prop.value === "true"
+                                        label: prop.key
+                                        onToggled: prop.set(!on)
+                                    }
+
+                                    // Fixed options: < value >, a click on the value steps forward.
+                                    Rectangle {
+                                        id: choiceBox
+                                        visible: prop.kind === "choice"
+                                        anchors.fill: parent
+                                        radius: 16
+                                        color: Qt.alpha(theme.fg, 0.08)
+                                        border.color: Qt.alpha(theme.fg, 0.2)
+                                        function step(d) {
+                                            const o = prop.options;
+                                            prop.set(o[(o.indexOf(prop.value) + d + o.length) % o.length]);
+                                        }
+                                        Text {
+                                            x: 10; anchors.verticalCenter: parent.verticalCenter
+                                            text: "‹"; color: win.pink; font.pixelSize: 20; font.family: win.sans
+                                            TapHandler { onTapped: choiceBox.step(-1) }
+                                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                        }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            width: parent.width - 52
+                                            horizontalAlignment: Text.AlignHCenter
+                                            elide: Text.ElideRight
+                                            text: prop.value.replace("minecraft:", "").replace(/_/g, " ")
+                                            color: win.lav; font.family: win.sans; font.pixelSize: 14; font.weight: Font.DemiBold
+                                            TapHandler { onTapped: choiceBox.step(1) }
+                                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                        }
+                                        Text {
+                                            anchors.right: parent.right; anchors.rightMargin: 10
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: "›"; color: win.pink; font.pixelSize: 20; font.family: win.sans
+                                            TapHandler { onTapped: choiceBox.step(1) }
+                                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                        }
+                                        Accessible.role: Accessible.ComboBox
+                                        Accessible.name: prop.key
+                                        Accessible.description: prop.value
+                                        Keys.onLeftPressed: step(-1)
+                                        Keys.onRightPressed: step(1)
+                                        activeFocusOnTab: visible
+                                    }
+
+                                    Stepper {
+                                        visible: prop.kind === "number"
+                                        anchors.fill: parent
+                                        radius: 16
+                                        value: parseInt(prop.value) || 0
+                                        from: -999999; to: 999999
+                                        label: prop.key
+                                        onEdited: v => prop.set(v)
+                                    }
+
+                                    TextInput {
+                                        id: valueInput
+                                        visible: prop.kind === "text"
+                                        anchors.fill: parent
+                                        anchors.rightMargin: 6
+                                        verticalAlignment: TextInput.AlignVCenter
+                                        horizontalAlignment: TextInput.AlignRight
+                                        clip: true
+                                        text: prop.value
+                                        color: win.lav; font.family: win.sans; font.pixelSize: 14
+                                        selectByMouse: true
+                                        onTextEdited: prop.set(text)
+                                        Accessible.name: prop.key
+                                    }
                                 }
                             }
+                        }
+                    }
+                }
+
+                // Resources: RAM, CPU and storage, by preset or by hand.
+                Flickable {
+                    anchors.fill: parent
+                    anchors.margins: 28
+                    visible: win.tab === 2
+                    clip: true
+                    contentHeight: resColumn.height
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    Column {
+                        id: resColumn
+                        width: Math.min(parent.width, 900)
+                        spacing: 18
+                        readonly property var res: win.sel.resources
+                        readonly property var machine: servers.machine
+
+                        Text { text: "PRESETS"; color: win.dim; font.family: win.pixel; font.pixelSize: 13; font.letterSpacing: 3 }
+
+                        Row {
+                            spacing: 14
+                            Repeater {
+                                model: servers.presets
+                                delegate: Rectangle {
+                                    id: preset
+                                    required property var modelData
+                                    readonly property bool active: resColumn.res.preset === modelData.preset
+                                    readonly property bool tooBig: modelData.ramGb > resColumn.machine.ramGb || modelData.cpus > resColumn.machine.cpus
+                                    width: (resColumn.width - 3 * 14) / 4
+                                    height: 132
+                                    radius: 22
+                                    color: active ? Qt.rgba(0.2, 0.79, 0.75, 0.16) : Qt.alpha(theme.fg, presetHover.hovered ? 0.12 : 0.06)
+                                    border.width: active ? 2 : 1
+                                    border.color: active ? win.teal : Qt.alpha(theme.fg, presetHover.hovered ? 0.4 : 0.16)
+                                    Behavior on color { ColorAnimation { duration: 160 } }
+                                    Column {
+                                        x: 18; y: 16
+                                        spacing: 6
+                                        Text {
+                                            text: preset.modelData.preset.toUpperCase()
+                                            color: preset.active ? win.tealLight : win.lav
+                                            font.family: win.pixel; font.pixelSize: 17; font.letterSpacing: 2
+                                        }
+                                        Text { text: preset.modelData.ramGb + " GB memory"; color: win.lav; font.family: win.sans; font.pixelSize: 14 }
+                                        Text { text: preset.modelData.cpus + " CPU cores"; color: win.lav; font.family: win.sans; font.pixelSize: 14 }
+                                        Text { text: preset.modelData.storageGb + " GB storage"; color: win.lav; font.family: win.sans; font.pixelSize: 14 }
+                                    }
+                                    Text {
+                                        visible: preset.tooBig
+                                        anchors.bottom: parent.bottom; anchors.bottomMargin: 10
+                                        x: 18
+                                        text: "More than this PC has"
+                                        color: win.pink; font.family: win.sans; font.pixelSize: 12
+                                    }
+                                    HoverHandler { id: presetHover; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: servers.setResources(win.current, preset.modelData.ramGb, preset.modelData.cpus, preset.modelData.storageGb) }
+                                    Accessible.role: Accessible.RadioButton
+                                    Accessible.name: preset.modelData.preset + " preset"
+                                    Accessible.checked: preset.active
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: resColumn.res.preset === "custom" ? "CUSTOM" : "FINE TUNE"
+                            color: win.dim; font.family: win.pixel; font.pixelSize: 13; font.letterSpacing: 3
+                        }
+
+                        Repeater {
+                            model: [
+                                { label: "Memory", key: "ramGb", unit: " GB", step: 1, to: Math.max(1, resColumn.machine.ramGb),
+                                  hint: "This PC has " + resColumn.machine.ramGb + " GB. Keep some free for Windows and your game." },
+                                { label: "CPU cores", key: "cpus", unit: "", step: 1, to: Math.max(1, resColumn.machine.cpus),
+                                  hint: "Of " + resColumn.machine.cpus + " on this PC. Java sizes its worker threads to this." },
+                                { label: "Storage", key: "storageGb", unit: " GB", step: 5, to: 16384,
+                                  hint: "A budget for the world, mods and logs. Siftium warns in the console when the server outgrows it." }
+                            ]
+                            delegate: Row {
+                                id: limit
+                                required property var modelData
+                                spacing: 18
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 130
+                                    text: limit.modelData.label
+                                    color: win.lav; font.family: win.sans; font.pixelSize: 16; font.weight: Font.DemiBold
+                                }
+                                Stepper {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    value: resColumn.res[limit.modelData.key]
+                                    unit: limit.modelData.unit
+                                    step: limit.modelData.step
+                                    to: limit.modelData.to
+                                    label: limit.modelData.label
+                                    onEdited: v => {
+                                        const r = Object.assign({}, resColumn.res);
+                                        r[limit.modelData.key] = v;
+                                        servers.setResources(win.current, r.ramGb, r.cpus, r.storageGb);
+                                    }
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: resColumn.width - 130 - 196 - 36
+                                    wrapMode: Text.Wrap
+                                    text: limit.modelData.hint
+                                    color: win.dim; font.family: win.sans; font.pixelSize: 13
+                                }
+                            }
+                        }
+
+                        // Disk use against the storage budget.
+                        Column {
+                            width: parent.width
+                            spacing: 8
+                            readonly property bool over: win.diskGb > resColumn.res.storageGb
+                            Text {
+                                text: "USING " + win.diskGb.toFixed(1) + " GB OF " + resColumn.res.storageGb + " GB"
+                                color: parent.over ? win.pink : win.dim
+                                font.family: win.pixel; font.pixelSize: 12; font.letterSpacing: 2
+                            }
+                            Rectangle {
+                                width: parent.width; height: 8; radius: 4
+                                color: Qt.alpha(theme.fg, 0.12)
+                                Rectangle {
+                                    width: Math.max(8, parent.width * Math.min(1, win.diskGb / Math.max(1, resColumn.res.storageGb)))
+                                    height: parent.height; radius: 4
+                                    color: parent.parent.over ? win.pink : win.teal
+                                    Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: win.sel.running
+                            text: "Changes apply the next time the server starts."
+                            color: win.tealLight; font.family: win.sans; font.pixelSize: 13
                         }
                     }
                 }
@@ -633,7 +968,7 @@ Item {
                 Flickable {
                     anchors.fill: parent
                     anchors.margins: 28
-                    visible: win.tab === 2
+                    visible: win.tab === 3
                     onVisibleChanged: if (visible) servers.refreshTailscale()
                     clip: true
                     contentHeight: shareColumn.height
@@ -646,26 +981,14 @@ Item {
 
                         Row {
                             spacing: 16
-                            Rectangle {
-                                width: 64; height: 34; radius: 17
-                                color: win.sel.shared ? Qt.rgba(0.2, 0.79, 0.75, 0.55) : Qt.rgba(1, 1, 1, 0.12)
-                                border.color: Qt.rgba(1, 1, 1, 0.35)
-                                Rectangle {
-                                    width: 26; height: 26; radius: 13
-                                    y: 4
-                                    x: win.sel.shared ? parent.width - width - 4 : 4
-                                    color: "white"
-                                    Behavior on x { SpringAnimation { spring: 4; damping: 0.35 } }
-                                }
-                                TapHandler { onTapped: servers.setShared(win.current, !win.sel.shared) }
-                                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                Accessible.role: Accessible.CheckBox
-                                Accessible.name: "Share online with playit.gg"
-                                Accessible.checked: win.sel.shared
+                            Toggle {
+                                on: win.sel.shared
+                                label: "Share online with playit.gg"
+                                onToggled: servers.setShared(win.current, !win.sel.shared)
                             }
                             Column {
                                 anchors.verticalCenter: parent.verticalCenter
-                                Text { text: "SHARE ONLINE"; color: "white"; font.family: win.pixel; font.pixelSize: 18; font.letterSpacing: 2 }
+                                Text { text: "SHARE ONLINE"; color: theme.text; font.family: win.pixel; font.pixelSize: 18; font.letterSpacing: 2 }
                                 Text { text: "Friends join from anywhere through a free playit.gg tunnel. No port forwarding."; color: win.dim; font.family: win.sans; font.pixelSize: 14 }
                             }
                         }
@@ -685,7 +1008,7 @@ Item {
                                         : !win.sel.shared ? "Sharing is off. Only players on your network can join (port " + win.sel.port + ")."
                                         : win.sel.running ? "Restart the server to share it online."
                                         : "Gets an address when the server starts."
-                                    color: "white"; font.family: win.sans; font.pixelSize: win.sel.address !== "" ? 22 : 16
+                                    color: theme.text; font.family: win.sans; font.pixelSize: win.sel.address !== "" ? 22 : 16
                                     font.weight: Font.DemiBold
                                 }
                             }
@@ -704,26 +1027,14 @@ Item {
                         // Tailscale: only shows the tailnet address; the server already listens on it.
                         Row {
                             spacing: 16
-                            Rectangle {
-                                width: 64; height: 34; radius: 17
-                                color: win.sel.tailscale ? Qt.rgba(0.2, 0.79, 0.75, 0.55) : Qt.rgba(1, 1, 1, 0.12)
-                                border.color: Qt.rgba(1, 1, 1, 0.35)
-                                Rectangle {
-                                    width: 26; height: 26; radius: 13
-                                    y: 4
-                                    x: win.sel.tailscale ? parent.width - width - 4 : 4
-                                    color: "white"
-                                    Behavior on x { SpringAnimation { spring: 4; damping: 0.35 } }
-                                }
-                                TapHandler { onTapped: servers.setTailscale(win.current, !win.sel.tailscale) }
-                                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                                Accessible.role: Accessible.CheckBox
-                                Accessible.name: "Share on Tailscale"
-                                Accessible.checked: win.sel.tailscale
+                            Toggle {
+                                on: win.sel.tailscale
+                                label: "Share on Tailscale"
+                                onToggled: servers.setTailscale(win.current, !win.sel.tailscale)
                             }
                             Column {
                                 anchors.verticalCenter: parent.verticalCenter
-                                Text { text: "TAILSCALE"; color: "white"; font.family: win.pixel; font.pixelSize: 18; font.letterSpacing: 2 }
+                                Text { text: "TAILSCALE"; color: theme.text; font.family: win.pixel; font.pixelSize: 18; font.letterSpacing: 2 }
                                 Text { text: "Trusted friends with Tailscale join on your private tailnet address. Nothing is public."; color: win.dim; font.family: win.sans; font.pixelSize: 14 }
                             }
                         }
@@ -751,7 +1062,7 @@ Item {
                                         : tsCard.tsState === "notRunning" ? "Tailscale isn't running. Start it, then check again."
                                         : tsCard.tsState === "needsLogin" ? "Tailscale isn't signed in. Sign in from the Tailscale app."
                                         : "Checking Tailscale..."
-                                    color: "white"; font.family: win.sans; font.pixelSize: tsCard.address !== "" ? 22 : 16
+                                    color: theme.text; font.family: win.sans; font.pixelSize: tsCard.address !== "" ? 22 : 16
                                     font.weight: Font.DemiBold
                                 }
                                 Text {
@@ -806,7 +1117,7 @@ Item {
         Text {
             anchors.centerIn: parent
             text: win.sel.running ? "STOP" : "START"
-            color: "white"
+            color: theme.text
             font.family: win.pixel
             font.pixelSize: 22
             font.letterSpacing: 2

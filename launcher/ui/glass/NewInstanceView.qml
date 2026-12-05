@@ -7,9 +7,9 @@ import QtQuick
 Item {
     id: win
 
-    readonly property color pink: "#ff8fcf"
-    readonly property color teal: "#33c9c0"
-    readonly property color tealLight: "#9ff3e6"
+    readonly property color pink: theme.pink
+    readonly property color teal: theme.teal
+    readonly property color tealLight: theme.tealLight
     readonly property color lav: theme.text
     readonly property color dim: theme.textDim
     readonly property string sans: "Segoe UI Variable Text"
@@ -27,12 +27,12 @@ Item {
         property bool radio: false
         signal flipped()
         height: 32; width: tlabel.implicitWidth + 28; radius: 16
-        color: on ? Qt.rgba(0.2, 0.79, 0.75, 0.28) : Qt.rgba(1, 1, 1, thover.hovered ? 0.14 : 0.07)
-        border.color: on ? win.teal : Qt.rgba(1, 1, 1, 0.22)
+        color: on ? Qt.rgba(0.2, 0.79, 0.75, 0.28) : Qt.alpha(theme.fg, thover.hovered ? 0.14 : 0.07)
+        border.color: on ? win.teal : Qt.alpha(theme.fg, 0.22)
         Text {
             id: tlabel
             anchors.centerIn: parent
-            color: toggle.on ? "white" : win.lav
+            color: toggle.on ? theme.text : win.lav
             font.family: win.sans; font.pixelSize: 13
         }
         HoverHandler { id: thover; cursorShape: Qt.PointingHandCursor }
@@ -49,12 +49,12 @@ Item {
         signal edited(string value)
         signal accepted()
         height: 40; radius: 14
-        color: Qt.rgba(1, 1, 1, edit.activeFocus ? 0.14 : 0.07)
-        border.color: Qt.rgba(1, 1, 1, edit.activeFocus ? 0.45 : 0.18)
+        color: Qt.alpha(theme.fg, edit.activeFocus ? 0.14 : 0.07)
+        border.color: Qt.alpha(theme.fg, edit.activeFocus ? 0.45 : 0.18)
         TextInput {
             id: edit
             x: 14; width: parent.width - 28; anchors.verticalCenter: parent.verticalCenter
-            color: "white"; font.family: win.sans; font.pixelSize: 14
+            color: theme.text; font.family: win.sans; font.pixelSize: 14
             selectByMouse: true; clip: true
             onTextEdited: box.edited(text)
             onAccepted: box.accepted()
@@ -96,13 +96,13 @@ Item {
                 required property int index
                 readonly property bool active: index === vl.current
                 width: ListView.view.width; height: 38; radius: 12
-                color: active ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, rowHover.hovered ? 0.09 : 0.03)
-                border.color: active ? Qt.rgba(1, 1, 1, 0.4) : "transparent"
+                color: active ? Qt.alpha(theme.fg, 0.18) : Qt.alpha(theme.fg, rowHover.hovered ? 0.09 : 0.03)
+                border.color: active ? Qt.alpha(theme.fg, 0.4) : "transparent"
                 Text {
                     x: 14; anchors.verticalCenter: parent.verticalCenter
                     width: parent.width * 0.45; elide: Text.ElideRight
                     text: row.modelData.cols[0]
-                    color: "white"; font.family: win.sans; font.pixelSize: 14
+                    color: theme.text; font.family: win.sans; font.pixelSize: 14
                     font.weight: row.active ? Font.DemiBold : Font.Normal
                 }
                 Text {
@@ -139,8 +139,8 @@ Item {
             id: iconTile
             x: 22; anchors.verticalCenter: parent.verticalCenter
             width: 64; height: 64; radius: 18
-            color: Qt.rgba(1, 1, 1, iconHover.hovered ? 0.16 : 0.08)
-            border.color: Qt.rgba(1, 1, 1, 0.3)
+            color: Qt.alpha(theme.fg, iconHover.hovered ? 0.16 : 0.08)
+            border.color: Qt.alpha(theme.fg, 0.3)
             Image {
                 anchors.centerIn: parent
                 width: 48; height: 48
@@ -206,13 +206,13 @@ Item {
                         required property var modelData
                         readonly property bool active: newInstance.source === modelData.id
                         width: parent.width; height: 46; radius: 16
-                        color: active ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, srcHover.hovered ? 0.07 : 0)
-                        border.color: active ? Qt.rgba(1, 1, 1, 0.32) : "transparent"
+                        color: active ? Qt.alpha(theme.fg, 0.16) : Qt.alpha(theme.fg, srcHover.hovered ? 0.07 : 0)
+                        border.color: active ? Qt.alpha(theme.fg, 0.32) : "transparent"
                         Text {
                             x: 16; anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - 32; elide: Text.ElideRight
                             text: src.modelData.name
-                            color: src.active ? "white" : win.dim
+                            color: src.active ? theme.text : win.dim
                             font.family: win.sans; font.pixelSize: 14 + theme.menuBoost
                         }
                         HoverHandler { id: srcHover; cursorShape: Qt.PointingHandCursor }
@@ -369,7 +369,7 @@ Item {
                         id: resetLink
                         anchors.right: parent.right
                         text: "Reset list"
-                        color: resetHover.hovered ? "white" : win.dim
+                        color: resetHover.hovered ? theme.text : win.dim
                         font.family: win.sans; font.pixelSize: 12; font.underline: true
                         HoverHandler { id: resetHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: newInstance.resetPerfMods() }
@@ -408,7 +408,7 @@ Item {
                                 x: 12; width: parent.width - 100; anchors.verticalCenter: parent.verticalCenter
                                 elide: Text.ElideRight
                                 text: hit.modelData.name + "  ·  " + hit.modelData.about
-                                color: "white"; font.family: win.sans; font.pixelSize: 13
+                                color: theme.text; font.family: win.sans; font.pixelSize: 13
                             }
                             Text {
                                 anchors.right: parent.right; anchors.rightMargin: 12
@@ -449,14 +449,14 @@ Item {
                         id: mod
                         required property var modelData
                         width: ListView.view.width; height: 58; radius: 14
-                        color: Qt.rgba(1, 1, 1, modHover.hovered && modelData.available ? 0.10 : 0.04)
-                        border.color: modelData.available ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 0.82, 0.4, 0.35)
+                        color: Qt.alpha(theme.fg, modHover.hovered && modelData.available ? 0.10 : 0.04)
+                        border.color: modelData.available ? Qt.alpha(theme.fg, 0.12) : Qt.rgba(1, 0.82, 0.4, 0.35)
                         Rectangle {
                             id: box
                             x: 14; anchors.verticalCenter: parent.verticalCenter
                             width: 22; height: 22; radius: 7
-                            color: mod.modelData.checked ? Qt.rgba(1, 1, 1, 0.30) : Qt.rgba(1, 1, 1, 0.06)
-                            border.color: Qt.rgba(1, 1, 1, mod.modelData.available ? 0.5 : 0.2)
+                            color: mod.modelData.checked ? Qt.alpha(theme.fg, 0.30) : Qt.alpha(theme.fg, 0.06)
+                            border.color: Qt.alpha(theme.fg, mod.modelData.available ? 0.5 : 0.2)
                             opacity: mod.modelData.available ? 1 : 0.4
                             Text {
                                 anchors.centerIn: parent; visible: mod.modelData.checked
@@ -470,7 +470,7 @@ Item {
                             Text {
                                 width: parent.width; elide: Text.ElideRight
                                 text: mod.modelData.name + (mod.modelData.available ? "  ·  " + mod.modelData.version : "")
-                                color: "white"; opacity: mod.modelData.available ? 1 : 0.55
+                                color: theme.text; opacity: mod.modelData.available ? 1 : 0.55
                                 font.family: win.sans; font.pixelSize: 14; font.weight: Font.DemiBold
                             }
                             Text {
@@ -491,7 +491,7 @@ Item {
                             anchors.right: parent.right; anchors.rightMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
                             width: 26; height: 26; radius: 13
-                            color: Qt.rgba(1, 1, 1, removeHover.hovered ? 0.22 : 0.06)
+                            color: Qt.alpha(theme.fg, removeHover.hovered ? 0.22 : 0.06)
                             Text { anchors.centerIn: parent; text: "✕"; color: "white"; font.pixelSize: 12 }
                             HoverHandler { id: removeHover; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: newInstance.removePerfMod(mod.modelData.slug) }
@@ -564,8 +564,8 @@ Item {
                         required property int index
                         readonly property bool active: index === newInstance.packRow
                         width: ListView.view.width; height: 68; radius: 16
-                        color: active ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, packHover.hovered ? 0.09 : 0.03)
-                        border.color: active ? Qt.rgba(1, 1, 1, 0.4) : "transparent"
+                        color: active ? Qt.alpha(theme.fg, 0.18) : Qt.alpha(theme.fg, packHover.hovered ? 0.09 : 0.03)
+                        border.color: active ? Qt.alpha(theme.fg, 0.4) : "transparent"
                         Image {
                             x: 10; anchors.verticalCenter: parent.verticalCenter
                             width: 48; height: 48
@@ -577,7 +577,7 @@ Item {
                         Text {
                             x: 68; y: 12; width: parent.width - 80; elide: Text.ElideRight
                             text: pack.modelData.name
-                            color: "white"; font.family: win.sans; font.pixelSize: 14; font.weight: Font.DemiBold
+                            color: theme.text; font.family: win.sans; font.pixelSize: 14; font.weight: Font.DemiBold
                         }
                         Text {
                             x: 68; y: 34; width: parent.width - 80; height: 28

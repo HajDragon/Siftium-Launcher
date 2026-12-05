@@ -9,8 +9,8 @@ Item {
     required property var field
     property bool compact: false // shares its row: no label column
 
-    readonly property color pink: "#ff8fcf"
-    readonly property color teal: "#33c9c0"
+    readonly property color pink: theme.pink
+    readonly property color teal: theme.teal
     readonly property color lav: theme.text
     readonly property color dim: theme.textDim
     readonly property string sans: "Segoe UI Variable Text"
@@ -54,8 +54,8 @@ Item {
         property bool focused: false
         height: 40
         radius: 14
-        color: Qt.rgba(1, 1, 1, focused ? 0.14 : 0.07)
-        border.color: Qt.rgba(1, 1, 1, focused ? 0.45 : 0.18)
+        color: Qt.alpha(theme.fg, focused ? 0.14 : 0.07)
+        border.color: Qt.alpha(theme.fg, focused ? 0.45 : 0.18)
     }
 
     Component {
@@ -78,8 +78,8 @@ Item {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 width: 26; height: 26; radius: 13
-                color: Qt.rgba(1, 1, 1, 0.10)
-                border.color: f.field.value ? f.teal : Qt.rgba(1, 1, 1, 0.35)
+                color: Qt.alpha(theme.fg, 0.10)
+                border.color: f.field.value ? f.teal : Qt.alpha(theme.fg, 0.35)
                 border.width: 2
                 Rectangle {
                     anchors.centerIn: parent
@@ -94,8 +94,8 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 width: 50; height: 28; radius: 14
-                color: f.field.value ? f.teal : Qt.rgba(1, 1, 1, 0.12)
-                border.color: Qt.rgba(1, 1, 1, 0.3)
+                color: f.field.value ? f.teal : Qt.alpha(theme.fg, 0.12)
+                border.color: Qt.alpha(theme.fg, 0.3)
                 Rectangle {
                     width: 22; height: 22; radius: 11
                     y: 3; x: f.field.value ? parent.width - width - 3 : 3
@@ -123,7 +123,7 @@ Item {
                     x: 14; width: parent.width - 28
                     anchors.verticalCenter: parent.verticalCenter
                     text: Number(f.field.value).toFixed(f.field.decimals)
-                    color: "white"; font.family: f.sans; font.pixelSize: 14
+                    color: theme.text; font.family: f.sans; font.pixelSize: 14
                     // No range here: an out-of-range value must reach the spin box, which clamps it.
                     validator: DoubleValidator { decimals: f.field.decimals }
                     selectByMouse: true
@@ -168,7 +168,7 @@ Item {
                     text: f.field.value
                     readOnly: !f.field.editable
                     clip: true
-                    color: "white"; font.family: f.sans; font.pixelSize: 14
+                    color: theme.text; font.family: f.sans; font.pixelSize: 14
                     selectByMouse: f.field.editable
                     onEditingFinished: if (text !== f.field.value) f.send(text)
                     Accessible.name: f.field.label
@@ -199,8 +199,8 @@ Item {
                 width: parent.width
                 height: Math.min(items.contentHeight, 240) + 8
                 radius: 14
-                color: Qt.rgba(0.08, 0.05, 0.14, 0.92)
-                border.color: Qt.rgba(1, 1, 1, 0.22)
+                color: theme.mode === "light" ? Qt.rgba(0.98, 0.97, 1, 0.96) : Qt.rgba(0.08, 0.05, 0.14, 0.92)
+                border.color: Qt.alpha(theme.fg, 0.22)
                 ListView {
                     id: items
                     anchors.fill: parent; anchors.margins: 4
@@ -209,13 +209,13 @@ Item {
                     delegate: Rectangle {
                         required property string modelData
                         width: ListView.view.width; height: 34; radius: 10
-                        color: itemHover.hovered ? Qt.rgba(1, 1, 1, 0.12)
-                              : modelData === f.field.value ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+                        color: itemHover.hovered ? Qt.alpha(theme.fg, 0.12)
+                              : modelData === f.field.value ? Qt.alpha(theme.fg, 0.07) : "transparent"
                         Text {
                             x: 12; anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - 24; elide: Text.ElideRight
                             text: modelData
-                            color: modelData === f.field.value ? "white" : f.lav
+                            color: modelData === f.field.value ? theme.text : f.lav
                             font.family: f.sans; font.pixelSize: 14
                         }
                         HoverHandler { id: itemHover; cursorShape: Qt.PointingHandCursor }
@@ -239,7 +239,7 @@ Item {
                 text: f.field.value
                 echoMode: f.field.password ? TextInput.Password : TextInput.Normal
                 clip: true
-                color: "white"; font.family: f.sans; font.pixelSize: 14
+                color: theme.text; font.family: f.sans; font.pixelSize: 14
                 selectByMouse: true
                 onEditingFinished: if (text !== f.field.value) f.send(text)
                 Accessible.name: f.field.label
@@ -266,7 +266,7 @@ Item {
                     width: parent.width
                     text: f.field.value
                     wrapMode: TextEdit.Wrap
-                    color: "white"; font.family: "Cascadia Mono"; font.pixelSize: 13
+                    color: theme.text; font.family: "Cascadia Mono"; font.pixelSize: 13
                     selectByMouse: true
                     onEditingFinished: if (text !== f.field.value) f.send(text)
                     Accessible.name: f.field.label
@@ -295,8 +295,8 @@ Item {
         Rectangle {
             height: Math.min(Math.max(list.contentHeight, 40), 320) + 8
             radius: 14
-            color: Qt.rgba(1, 1, 1, 0.05)
-            border.color: Qt.rgba(1, 1, 1, 0.16)
+            color: Qt.alpha(theme.fg, 0.05)
+            border.color: Qt.alpha(theme.fg, 0.16)
             ListView {
                 id: list
                 anchors.fill: parent; anchors.margins: 4
@@ -309,12 +309,12 @@ Item {
                     required property int index
                     width: ListView.view.width; height: 34; radius: 10
                     color: index === f.field.value ? Qt.rgba(0.2, 0.79, 0.75, 0.28)
-                          : rowHover.hovered ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                          : rowHover.hovered ? Qt.alpha(theme.fg, 0.08) : "transparent"
                     Text {
                         x: 12; anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 24; elide: Text.ElideRight
                         text: modelData
-                        color: index === f.field.value ? "white" : f.lav
+                        color: index === f.field.value ? theme.text : f.lav
                         font.family: f.sans; font.pixelSize: 14
                     }
                     HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }

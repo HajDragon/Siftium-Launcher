@@ -13,9 +13,9 @@ Item {
     // The glass-only Backdrop page (not one of settingsForm.pages).
     property bool backdropOpen: false
 
-    readonly property color pink: "#ff8fcf"
-    readonly property color teal: "#33c9c0"
-    readonly property color tealLight: "#9ff3e6"
+    readonly property color pink: theme.pink
+    readonly property color teal: theme.teal
+    readonly property color tealLight: theme.tealLight
     readonly property color lav: theme.text
     readonly property color dim: theme.textDim
     readonly property string sans: "Segoe UI Variable Text"
@@ -65,7 +65,7 @@ Item {
         Text {
             x: 24; y: 26
             text: "SETTINGS"
-            color: "white"; font.family: view.pixel; font.pixelSize: 20; font.letterSpacing: 2
+            color: theme.text; font.family: view.pixel; font.pixelSize: 20; font.letterSpacing: 2
         }
         ListView {
             id: pageList
@@ -81,12 +81,12 @@ Item {
                 color: "transparent"
                 Rectangle {
                     y: 4; width: parent.width; height: 46; radius: 16
-                    color: view.backdropOpen ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, backdropHover.hovered ? 0.07 : 0)
-                    border.color: view.backdropOpen ? Qt.rgba(1, 1, 1, 0.32) : "transparent"
+                    color: view.backdropOpen ? Qt.alpha(theme.fg, 0.16) : Qt.alpha(theme.fg, backdropHover.hovered ? 0.07 : 0)
+                    border.color: view.backdropOpen ? Qt.alpha(theme.fg, 0.32) : "transparent"
                     Text {
                         x: 16; anchors.verticalCenter: parent.verticalCenter
                         text: "BACKDROP"
-                        color: view.backdropOpen ? "white" : view.dim
+                        color: view.backdropOpen ? theme.text : view.dim
                         font.family: view.pixel; font.pixelSize: 12 + theme.menuBoost; font.letterSpacing: 1
                     }
                     HoverHandler { id: backdropHover; cursorShape: Qt.PointingHandCursor }
@@ -102,13 +102,13 @@ Item {
                 width: ListView.view.width
                 height: 46
                 radius: 16
-                color: active ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, entryHover.hovered ? 0.07 : 0)
-                border.color: active ? Qt.rgba(1, 1, 1, 0.32) : "transparent"
+                color: active ? Qt.alpha(theme.fg, 0.16) : Qt.alpha(theme.fg, entryHover.hovered ? 0.07 : 0)
+                border.color: active ? Qt.alpha(theme.fg, 0.32) : "transparent"
                 Text {
                     x: 16; anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - 32; elide: Text.ElideRight
                     text: view.pixelSafe(entry.modelData.name) ? entry.modelData.name.toUpperCase() : entry.modelData.name
-                    color: entry.active ? "white" : view.dim
+                    color: entry.active ? theme.text : view.dim
                     font.family: view.pixelSafe(entry.modelData.name) ? view.pixel : view.sans
                     font.pixelSize: view.pixelSafe(entry.modelData.name) ? 12 + theme.menuBoost : 14 + theme.menuBoost
                     font.letterSpacing: view.pixelSafe(entry.modelData.name) ? 1 : 0
@@ -140,7 +140,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: view.backdropOpen ? "BACKDROP" : view.pixelSafe(view.pageName) ? view.pageName.toUpperCase() : view.pageName
-                color: "white"
+                color: theme.text
                 font.family: view.backdropOpen || view.pixelSafe(view.pageName) ? view.pixel : view.sans
                 font.pixelSize: 20; font.letterSpacing: view.backdropOpen || view.pixelSafe(view.pageName) ? 2 : 0
             }
@@ -222,8 +222,8 @@ Item {
                             width: parent.width
                             height: card.height + 32
                             radius: 22
-                            color: Qt.rgba(1, 1, 1, 0.06)
-                            border.color: Qt.rgba(1, 1, 1, 0.14)
+                            color: Qt.alpha(theme.fg, 0.06)
+                            border.color: Qt.alpha(theme.fg, 0.14)
                             opacity: section.modelData.enabled ? 1 : 0.5
 
                             Column {
@@ -239,7 +239,7 @@ Item {
                                     Text {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: section.modelData.title
-                                        color: "white"; font.family: view.sans; font.pixelSize: 16; font.weight: Font.DemiBold
+                                        color: theme.text; font.family: view.sans; font.pixelSize: 16; font.weight: Font.DemiBold
                                     }
                                     // Checkable group box: the switch turns the whole card on/off.
                                     Rectangle {
@@ -247,8 +247,8 @@ Item {
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 50; height: 28; radius: 14
-                                        color: section.modelData.checked ? view.teal : Qt.rgba(1, 1, 1, 0.12)
-                                        border.color: Qt.rgba(1, 1, 1, 0.3)
+                                        color: section.modelData.checked ? view.teal : Qt.alpha(theme.fg, 0.12)
+                                        border.color: Qt.alpha(theme.fg, 0.3)
                                         Rectangle {
                                             width: 22; height: 22; radius: 11; y: 3
                                             x: section.modelData.checked ? parent.width - width - 3 : 3
