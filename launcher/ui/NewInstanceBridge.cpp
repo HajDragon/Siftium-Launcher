@@ -711,7 +711,7 @@ void NewInstanceBridge::create()
         QList<VanillaCreationTask::ModFile> files;
         for (const auto& mod : m_perf->mods())
             if (mod.available && !m_perfOff.contains(mod.slug))
-                files.append({mod.url, mod.filename, mod.sha512});
+                files.append({mod.url, mod.filename, mod.sha512, {}});
         if (auto vanilla = dynamic_cast<VanillaCreationTask*>(task))
             vanilla->setMods(files);
     }

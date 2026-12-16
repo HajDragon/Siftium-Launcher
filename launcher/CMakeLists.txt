@@ -288,6 +288,12 @@ set(MINECRAFT_SOURCES
     servers/PlayitManager.h
     servers/Tailscale.cpp
     servers/Tailscale.h
+    friends/FriendsClient.cpp
+    friends/FriendsClient.h
+    friends/ModManifest.cpp
+    friends/ModManifest.h
+    friends/ServersDat.cpp
+    friends/ServersDat.h
     minecraft/launch/AutoJava.h
 
     minecraft/GradleSpecifier.h
@@ -842,6 +848,7 @@ SET(LAUNCHER_SOURCES
     ui/AboutBridge.cpp
     ui/NewInstanceBridge.cpp
     ui/ServersBridge.cpp
+    ui/FriendsBridge.cpp
     ui/LauncherBridge.cpp
     ui/EditorBridge.cpp
     ui/FormWalker.cpp
@@ -857,6 +864,7 @@ SET(LAUNCHER_SOURCES
     ui/AboutBridge.h
     ui/NewInstanceBridge.h
     ui/ServersBridge.h
+    ui/FriendsBridge.h
     ui/dialogs/AboutDialog.h
     ui/dialogs/ProfileSelectDialog.cpp
     ui/dialogs/ProfileSelectDialog.h
@@ -1114,6 +1122,7 @@ target_link_libraries(Launcher_logic PUBLIC
     Qt6::Widgets
     Qt6::Charts
     Qt6::Quick
+    Qt6::WebSockets
     ${Launcher_QT_LIBS}
 )
 
@@ -1128,6 +1137,7 @@ qt_add_resources(Launcher_logic "glass_ui"
         ui/glass/Field.qml
         ui/glass/AccountsView.qml
         ui/glass/ServersView.qml
+        ui/glass/FriendsView.qml
         ui/glass/Sky.qml
         ui/glass/BackdropView.qml
         ui/glass/AboutView.qml

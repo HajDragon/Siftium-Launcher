@@ -61,8 +61,12 @@ bool VanillaCreationTask::downloadMods()
     {
         auto path = FS::PathCombine(m_stagingPath, ".minecraft", "mods", mod.filename);
         auto download = Net::Download::makeFile(QUrl(mod.url), path);
-        download->addValidator(
-            new Net::ChecksumValidator(QCryptographicHash::Sha512, mod.sha512));
+        if (!mod.sha512.isEmpty())
+            download->addValidator(new Net::ChecksumValidator(
+                QCryptographicHash::Sha512, mod.sha512));
+        else if (!mod.sha1.isEmpty())
+            download->addValidator(new Net::ChecksumValidator(
+                QCryptographicHash::Sha1, mod.sha1));
         job->addNetAction(download);
     }
 

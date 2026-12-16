@@ -51,6 +51,9 @@ jobs:
 
       - name: Build
         uses: ./.github/workflows/build
+        env:
+          # Friends service URL (cloud/friends); empty builds show Friends as not set up
+          FRIENDS_URL: ${{ vars.FRIENDS_URL }}
         with:
           build_type: ${{ inputs.build_type }}
           devel: ${{ inputs.devel }}

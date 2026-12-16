@@ -23,6 +23,7 @@ pacman -Syu --noconfirm --overwrite "*" \
 	qt6-5compat \
 	qt6-imageformats \
 	qt6-svg \
+	qt6-websockets \
 	scdoc \
 	strace \
 	unzip \

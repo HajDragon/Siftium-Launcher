@@ -22,5 +22,10 @@ case "$(uname -s)" in
 	MINGW*|MSYS*|CYGWIN*) UNITY=OFF ;;
 esac
 
+# Friends service (cloud/friends), from the FRIENDS_URL repository variable
+if [ -n "$FRIENDS_URL" ]; then
+	set -- "$@" -DLauncher_FRIENDS_URL="$FRIENDS_URL"
+fi
+
 cmake -S . -B build -DCMAKE_INSTALL_PREFIX="$INSTALL_DIR" -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
 	-DENABLE_LTO=ON -DUSE_CCACHE=ON -DENABLE_UNITY_BUILD=$UNITY -G Ninja "$@"

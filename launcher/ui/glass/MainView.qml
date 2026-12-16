@@ -78,6 +78,7 @@ Item {
                     model: [
                         { label: "LIBRARY", glyph: "▦", page: "library" },
                         { label: "SERVERS", glyph: "◈", page: "servers" },
+                        { label: "FRIENDS", glyph: "♥", page: "friends" },
                         { label: "SETTINGS", glyph: "⚙", page: "settings" },
                         { label: "ACCOUNTS", glyph: "☺", page: "accounts" },
                         { label: "ABOUT", glyph: "ⓘ", page: "about" }
@@ -86,7 +87,8 @@ Item {
                         required property var modelData
                         readonly property bool active: modelData.page !== undefined
                             && (launcher.page === modelData.page || (modelData.page === "library" && launcher.page === "instance"))
-                        width: 90; height: 76
+                        // Six entries: a little shorter on small windows so the account fits.
+                        width: 90; height: root.height >= 760 ? 76 : 64
                         radius: 22
                         color: active ? Qt.alpha(theme.fg, 0.16) : Qt.alpha(theme.fg, navHover.hovered ? 0.08 : 0)
                         border.color: active ? Qt.alpha(theme.fg, 0.35) : "transparent"
@@ -106,6 +108,13 @@ Item {
                                 color: active ? theme.text : root.dim
                                 font.family: root.pixel; font.pixelSize: 9 + theme.menuBoost; font.letterSpacing: 1
                             }
+                        }
+                        // Pending server invites.
+                        Rectangle {
+                            visible: modelData.page === "friends" && friends.invites.length > 0
+                            width: 12; height: 12; radius: 6
+                            x: parent.width - 22; y: 10
+                            color: root.pink
                         }
                         HoverHandler { id: navHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler {
@@ -468,6 +477,17 @@ Item {
             active: launcher.page === "servers"
             visible: active
             source: "ServersView.qml"
+        }
+
+        // ---------- friends ----------
+        Loader {
+            x: rail.x + rail.width
+            y: 0
+            width: root.width - x
+            height: root.height
+            active: launcher.page === "friends"
+            visible: active
+            source: "FriendsView.qml"
         }
 
         // ---------- accounts ----------
