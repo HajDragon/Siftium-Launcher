@@ -1,0 +1,16 @@
+{
+  // Siftium friends backend. Fits the Cloudflare Workers Free plan:
+  // one Worker plus one SQLite-backed Durable Object (the only kind the
+  // free plan offers).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "siftium-friends",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "HUB", "class_name": "FriendsHub" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FriendsHub"] }],
+  "observability": { "enabled": true }
+  // Secrets (set with `npx wrangler secret put SESSION_SECRET`):
+  //   SESSION_SECRET  random string, at least 32 characters
+}
