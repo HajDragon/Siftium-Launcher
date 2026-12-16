@@ -151,6 +151,16 @@ void FriendsClient::restart()
         setState(State::NotConfigured);
         return;
     }
+    // The Minecraft access token is sent to this address: never in clear text,
+    // except to a service running on this computer for testing.
+    const QString host = m_server.host();
+    if (m_server.scheme() != "https" &&
+        !(m_server.scheme() == "http" &&
+          (host == "localhost" || host == "127.0.0.1" || host == "::1")))
+    {
+        setState(State::NotConfigured, tr("The friends service address must start with https://."));
+        return;
+    }
     auto account = APPLICATION->accounts()->defaultAccount();
     if (!account || !account->isMSA() || !account->hasProfile())
     {

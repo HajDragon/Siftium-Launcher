@@ -666,7 +666,17 @@ void FriendsBridge::applySync()
 
     auto local = mc ? ModManifest::scanModsFolder(mc->modsRoot()) : QList<ModManifest::Mod>{};
     auto plan = ModManifest::compare(local, m_remote->mods);
-    QList<ModManifest::Mod> wanted = plan.add + plan.update;
+    // A mod the friend added by hand that we already have, but turned off,
+    // only needs turning back on: there is nothing to download for it.
+    QList<ModManifest::Mod> wanted = plan.add;
+    QStringList reenable;
+    for (int i = 0; i < plan.update.size(); i++)
+    {
+        if (plan.update[i].source == "manual")
+            reenable << plan.replaced[i].file;
+        else
+            wanted << plan.update[i];
+    }
 
     // 1. Ask Modrinth and CurseForge for the exact files.
     QStringList modrinthIds, flameIds;
@@ -784,6 +794,8 @@ void FriendsBridge::applySync()
             return setSyncError(tr("Some mods failed to download: %1").arg(error));
         // 3. Turn off what the friend doesn't have (never deleted).
         QDir mods(mc->modsRoot());
+        for (const auto& file : reenable)
+            mods.rename(file + ".disabled", file);
         for (const auto& mod : plan.disable)
             mods.rename(mod.file, mod.file + ".disabled");
         mc->loaderModList()->update();

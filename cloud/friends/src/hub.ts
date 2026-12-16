@@ -23,6 +23,8 @@ const MESSAGES_PER_MINUTE = 60;
 const INVITES_PER_MINUTE = 10;
 const MAX_PENDING_SYNCS = 5;
 const SYNC_TIMEOUT_MS = 2 * 60 * 1000;
+// Rate limits are per socket, so cap how many sockets one player can hold.
+const MAX_SOCKETS_PER_USER = 3;
 
 /**
  * The one Durable Object that holds every friends connection. It stores only
@@ -65,7 +67,13 @@ export class FriendsHub extends DurableObject<Env> {
     }
 
     this.upsertUser(uuid, name);
-    const wasOnline = this.socketsOf(uuid).length > 0;
+    const existing = this.socketsOf(uuid);
+    const wasOnline = existing.length > 0;
+    // Rate limits are per socket: refuse extra sockets rather than kick old
+    // ones, so two launchers can't knock each other off in a loop.
+    if (existing.length >= MAX_SOCKETS_PER_USER) {
+      return new Response("too many connections", { status: 429 });
+    }
 
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
