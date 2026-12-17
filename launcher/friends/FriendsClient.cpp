@@ -162,10 +162,25 @@ void FriendsClient::restart()
         return;
     }
     auto account = APPLICATION->accounts()->defaultAccount();
-    if (!account || !account->isMSA() || !account->hasProfile())
+    if (!account || !account->isMSA())
     {
         m_accountId.clear();
         setState(State::NeedsMicrosoft);
+        return;
+    }
+    if (!account->hasProfile())
+    {
+        // Mojang has no Java Edition player for this account, so it has no
+        // identity that friends could find.
+        m_accountId.clear();
+        setState(State::NeedsMicrosoft,
+                 account->ownsMinecraft()
+                     ? tr("%1 has no Minecraft name yet. Choose one on minecraft.net, then "
+                          "refresh the account in Accounts.")
+                           .arg(account->accountDisplayString())
+                     : tr("%1 doesn't have Minecraft: Java Edition. Friends needs the Microsoft "
+                          "account that owns the game.")
+                           .arg(account->accountDisplayString()));
         return;
     }
     m_accountId = account->internalId();

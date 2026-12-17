@@ -19,6 +19,7 @@
 #include <QTest>
 
 #include <friends/FriendsClient.h>
+#include <minecraft/auth/AccountData.h>
 #include <ui/FriendsBridge.h>
 
 static const QString BOB = "0123456789abcdef0123456789abcdef";
@@ -28,6 +29,16 @@ class FriendsClientTest : public QObject
     Q_OBJECT
 
 private slots:
+    void accountWithoutProfileShowsItsOwnName()
+    {
+        AccountData data;
+        data.type = AccountType::MSA;
+        data.xboxApiToken.extra["gtg"] = "Gamertag";
+        QCOMPARE(data.profileName(), QString("Gamertag"));
+        data.minecraftProfile.name = "Player";
+        QCOMPARE(data.profileName(), QString("Player"));
+    }
+
     void tracksFriendsAndPresence()
     {
         FriendsClient client(nullptr);
