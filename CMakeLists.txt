@@ -93,7 +93,7 @@ set(Launcher_HELP_URL "https://github.com/HajDragon/Siftium-Launcher#%1" CACHE S
 ######## Set version numbers ########
 set(Launcher_VERSION_MAJOR 0)
 set(Launcher_VERSION_MINOR 0)
-set(Launcher_VERSION_PATCH 4)
+set(Launcher_VERSION_PATCH 6)
 
 set(Launcher_VERSION_NAME "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}")
 set(Launcher_VERSION_NAME4 "${Launcher_VERSION_MAJOR}.${Launcher_VERSION_MINOR}.${Launcher_VERSION_PATCH}.0")
@@ -116,6 +116,10 @@ set(Launcher_BUG_TRACKER_URL "https://github.com/HajDragon/Siftium-Launcher/issu
 
 # Translations Platform URL
 set(Launcher_TRANSLATIONS_URL "" CACHE STRING "URL for the translations platform.")
+
+# Friends service (cloud/friends), e.g. https://siftium-friends.<account>.workers.dev
+# Empty turns the Friends page into a "not set up" notice.
+set(Launcher_FRIENDS_URL "" CACHE STRING "Base URL of the Siftium friends service.")
 
 # Discord URL
 set(Launcher_DISCORD_URL "" CACHE STRING "URL for the Discord guild.")
@@ -173,7 +177,7 @@ endif()
 # TODO: Migrate to QXmlStream
 set(QT_VERSION_MAJOR ${Launcher_QT_VERSION_MAJOR})
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets
-    Concurrent Network Test Xml Charts Quick ShaderTools)
+    Concurrent Network Test Xml Charts Quick ShaderTools WebSockets)
 
 set(QT_PLUGINS_DIR ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_PLUGINS})
 set(QT_LIBS_DIR ${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBS})

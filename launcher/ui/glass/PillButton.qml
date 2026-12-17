@@ -93,12 +93,18 @@ Item {
 
     Text {
         id: label
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        // The pixel font's line box is taller above than below, so centre its visible letters.
+        y: Math.round(button.pixel
+            ? button.height / 2 - baselineOffset - ink.tightBoundingRect.y - ink.tightBoundingRect.height / 2
+            : (button.height - height) / 2)
         color: theme.text
         font.family: button.pixel ? "minecrafter" : "Segoe UI Variable Text"
         font.pixelSize: 14
         font.letterSpacing: button.pixel ? 1 : 0
     }
+
+    TextMetrics { id: ink; font: label.font; text: label.text }
 
     // The glow and the lean chase the pointer on springs.
     SpringAnimation on px { spring: 3.2; damping: 0.4; to: hover.hovered ? hover.point.position.x : button.width / 2 }

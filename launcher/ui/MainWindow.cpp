@@ -112,6 +112,9 @@
 #include "ui/AboutBridge.h"
 #include "ui/NewInstanceBridge.h"
 #include "ui/ServersBridge.h"
+#include "ui/FriendsBridge.h"
+#include "friends/FriendsClient.h"
+#include "minecraft/auth/AccountList.h"
 #include <QQmlContext>
 #include <QQmlPropertyMap>
 #include <QQmlEngine>
@@ -1414,6 +1417,28 @@ void MainWindow::setupGlassUi()
                                       new AccountFaceProvider(accountsBridge));
     quick->rootContext()->setContextProperty("accounts", accountsBridge);
     quick->rootContext()->setContextProperty("about", new AboutBridge(this));
+    auto friendsClient = new FriendsClient(APPLICATION->network().get(), this);
+    friendsClient->setServerUrl(
+        QUrl(APPLICATION->settings()->get("FriendsServerUrl").toString()));
+    auto friendsBridge = new FriendsBridge(friendsClient, this);
+    quick->rootContext()->setContextProperty("friends", friendsBridge);
+    connect(friendsBridge, &FriendsBridge::createInstance, this,
+            [this](InstanceTask* task)
+            {
+                m_launcher->setPage("library");
+                instanceFromInstanceTask(task);
+            });
+    connect(APPLICATION->accounts().get(), &AccountList::defaultAccountChanged,
+            friendsClient, &FriendsClient::restart);
+    connect(APPLICATION->accounts().get(), &AccountList::listChanged,
+            friendsClient,
+            [friendsClient]
+            {
+                // A Microsoft account was added or finished refreshing.
+                if (friendsClient->state() == FriendsClient::State::NeedsMicrosoft)
+                    friendsClient->restart();
+            });
+    friendsClient->restart();
     m_newInstance = new NewInstanceBridge(this);
     quick->rootContext()->setContextProperty("newInstance", m_newInstance);
     quick->engine()->addImageProvider("packlogo",

@@ -628,6 +628,12 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 
         // Minecraft mods
         m_settings->registerSetting("ModMetadataDisabled", false);
+
+        // Friends (cloud/friends): service URL, saved session, mod sharing
+        m_settings->registerSetting("FriendsServerUrl", BuildConfig.FRIENDS_URL);
+        m_settings->registerSetting("FriendsSession", QString());
+        m_settings->registerSetting("FriendsShareMods", true);
+        m_settings->registerSetting("FriendsSharedInstance", QString());
         m_settings->registerSetting("DefaultModPlatform", "modrinth");
         m_settings->registerSetting("IgnoreNonModrinthDownloadsWarning", false);
         // Modrinth-compatible sites next to official Modrinth, as JSON

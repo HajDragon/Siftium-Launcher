@@ -70,7 +70,8 @@ Item {
 
                 SpinnerLogo {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: 88; height: 84
+                    // Smaller on short windows so six pages and the account fit.
+                    width: root.height >= 800 ? 88 : 60; height: root.height >= 800 ? 84 : 57
                 }
                 Item { width: 1; height: 14 }
 
@@ -78,6 +79,7 @@ Item {
                     model: [
                         { label: "LIBRARY", glyph: "▦", page: "library" },
                         { label: "SERVERS", glyph: "◈", page: "servers" },
+                        { label: "FRIENDS", glyph: "♥", page: "friends" },
                         { label: "SETTINGS", glyph: "⚙", page: "settings" },
                         { label: "ACCOUNTS", glyph: "☺", page: "accounts" },
                         { label: "ABOUT", glyph: "ⓘ", page: "about" }
@@ -86,7 +88,8 @@ Item {
                         required property var modelData
                         readonly property bool active: modelData.page !== undefined
                             && (launcher.page === modelData.page || (modelData.page === "library" && launcher.page === "instance"))
-                        width: 90; height: 76
+                        // Six entries: a little shorter on small windows so the account fits.
+                        width: 90; height: root.height >= 800 ? 76 : 64
                         radius: 22
                         color: active ? Qt.alpha(theme.fg, 0.16) : Qt.alpha(theme.fg, navHover.hovered ? 0.08 : 0)
                         border.color: active ? Qt.alpha(theme.fg, 0.35) : "transparent"
@@ -106,6 +109,13 @@ Item {
                                 color: active ? theme.text : root.dim
                                 font.family: root.pixel; font.pixelSize: 9 + theme.menuBoost; font.letterSpacing: 1
                             }
+                        }
+                        // Pending server invites.
+                        Rectangle {
+                            visible: modelData.page === "friends" && friends.invites.length > 0
+                            width: 12; height: 12; radius: 6
+                            x: parent.width - 22; y: 10
+                            color: root.pink
                         }
                         HoverHandler { id: navHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler {
@@ -168,6 +178,8 @@ Item {
                     width: root.railWidth - 12
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
+                    // A one-letter name would only repeat the initial above it.
+                    visible: launcher.account.length !== 1
                     text: launcher.account || "No account"
                     color: root.dim; font.family: root.sans; font.pixelSize: 11
                 }
@@ -216,11 +228,12 @@ Item {
                         border.color: Qt.alpha(theme.fg, searchInput.activeFocus ? 0.45 : 0.22)
                         TextInput {
                             id: searchInput
+                            clip: true
                             x: 18; width: parent.width - 36
                             anchors.verticalCenter: parent.verticalCenter
                             color: theme.text; font.family: root.sans; font.pixelSize: 14
                             onTextChanged: root.search = text
-                            Text { visible: !searchInput.text; text: "Search instances"; color: root.dim; font: searchInput.font }
+                            Text { visible: !searchInput.text; text: searchInput.width < 116 ? "Search" : "Search instances"; color: root.dim; font: searchInput.font }
                             Accessible.name: "Search instances"
                         }
                     }
@@ -358,11 +371,15 @@ Item {
 
                     Image {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        width: 120; height: 120
+                        // Gives up height on short windows so the buttons below stay inside the panel.
+                        height: Math.max(40, Math.min(120, panel.height - panelColumn.y - 24 - 8 - 6 * panelColumn.spacing
+                            - nameText.height - descriptionText.height - orbSlot.height - stats.height - actionGrid.height))
+                        width: height
                         sourceSize: Qt.size(240, 240)
                         source: root.hasSelection ? "image://instanceicon/" + root.selectedInfo.icon : ""
                     }
                     Text {
+                        id: nameText
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
@@ -372,6 +389,7 @@ Item {
                         color: theme.text; font.family: root.sans; font.pixelSize: 22; font.weight: Font.Bold
                     }
                     Text {
+                        id: descriptionText
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
@@ -386,6 +404,7 @@ Item {
                     Item { id: orbSlot; width: 1; height: 150 }
 
                     Row {
+                        id: stats
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 28
                         Repeater {
@@ -404,6 +423,7 @@ Item {
                     Item { width: 1; height: 8 }
 
                     Grid {
+                        id: actionGrid
                         anchors.horizontalCenter: parent.horizontalCenter
                         columns: 2
                         columnSpacing: 10
@@ -468,6 +488,17 @@ Item {
             active: launcher.page === "servers"
             visible: active
             source: "ServersView.qml"
+        }
+
+        // ---------- friends ----------
+        Loader {
+            x: rail.x + rail.width
+            y: 0
+            width: root.width - x
+            height: root.height
+            active: launcher.page === "friends"
+            visible: active
+            source: "FriendsView.qml"
         }
 
         // ---------- accounts ----------

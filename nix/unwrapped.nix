@@ -10,6 +10,7 @@
 , quazip
 , kdePackages
 , qtcharts
+, qtwebsockets
 , qtwayland
   # flake
 , self
@@ -27,7 +28,7 @@ stdenv.mkDerivation {
   src = lib.cleanSource self;
 
   nativeBuildInputs = [ cmake kdePackages.extra-cmake-modules ninja jdk8 file ];
-  buildInputs = [ qtbase quazip zlib qtcharts ]
+  buildInputs = [ qtbase quazip zlib qtcharts qtwebsockets ]
     ++ lib.optional (lib.versionAtLeast qtbase.version "6") qtwayland
     ++ lib.optional gamemodeSupport gamemode;
 

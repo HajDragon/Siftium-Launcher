@@ -27,6 +27,8 @@ public:
         QString url;
         QString filename;
         QByteArray sha512;
+        /** Used when sha512 is empty (CurseForge only gives SHA-1). */
+        QByteArray sha1;
     };
     void setMods(QList<ModFile> mods) { m_mods = std::move(mods); }
 

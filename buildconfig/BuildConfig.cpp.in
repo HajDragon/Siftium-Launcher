@@ -95,6 +95,11 @@ Config::Config()
     {
         VERSION_CHANNEL = GIT_REFSPEC;
         VERSION_CHANNEL.remove("refs/heads/");
+        // Topic branches (feature/x, fix/y) are not channels: show the commit, not the branch name.
+        if (VERSION_CHANNEL.contains('/'))
+        {
+            VERSION_CHANNEL = GIT_COMMIT.mid(0, 8);
+        }
         if(!UPDATER_BASE.isEmpty() && !BUILD_PLATFORM.isEmpty()) {
             UPDATER_ENABLED = true;
         }
@@ -120,6 +125,7 @@ Config::Config()
     BUG_TRACKER_URL = "@Launcher_BUG_TRACKER_URL@";
     TRANSLATIONS_URL = "@Launcher_TRANSLATIONS_URL@";
     DISCORD_URL = "@Launcher_DISCORD_URL@";
+    FRIENDS_URL = "@Launcher_FRIENDS_URL@";
     SUBREDDIT_URL = "@Launcher_SUBREDDIT_URL@";
 }
 

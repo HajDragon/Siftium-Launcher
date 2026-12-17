@@ -479,7 +479,7 @@ QString AccountData::profileName() const
 {
     if (minecraftProfile.name.size() == 0)
     {
-        return QObject::tr("No profile (%1)").arg(accountDisplayString());
+        return accountDisplayString();
     }
     else
     {

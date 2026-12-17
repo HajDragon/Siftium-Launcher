@@ -50,7 +50,7 @@ jobs:
           pacboy: >-
             toolchain:p cmake:p extra-cmake-modules:p ninja:p 7zip:p
             qt6-base:p qt6-svg:p qt6-declarative:p qt6-shadertools:p
-            qt6-imageformats:p qt6-charts:p
+            qt6-imageformats:p qt6-charts:p qt6-websockets:p
             ccache:p
             quazip-qt6:p
             nsis:u
@@ -61,6 +61,9 @@ jobs:
 
       - name: Build
         uses: ./.github/workflows/build
+        env:
+          # Friends service URL (cloud/friends); empty builds show Friends as not set up
+          FRIENDS_URL: ${{ vars.FRIENDS_URL }}
         with:
           build_type: ${{ inputs.build_type }}
           shell: msys2 {0}

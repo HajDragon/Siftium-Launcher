@@ -154,6 +154,8 @@ public:
     QString BUG_TRACKER_URL;
     QString TRANSLATIONS_URL;
     QString DISCORD_URL;
+    /** Base URL of the friends service, empty when not set up. */
+    QString FRIENDS_URL;
     QString SUBREDDIT_URL;
 
     QString RESOURCE_BASE = "https://resources.download.minecraft.net/";
