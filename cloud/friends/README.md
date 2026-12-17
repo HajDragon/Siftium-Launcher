@@ -4,9 +4,14 @@ The backend for the launcher's Friends page: friends with online status,
 server invites and mod sync. It is one Cloudflare Worker plus one
 SQLite-backed Durable Object (`FriendsHub`) and fits the Workers Free plan.
 
-- `POST /auth` takes `{"accessToken": "<Minecraft access token>"}`, asks
-  Mojang who owns it and returns a 30-day session token signed with
-  `SESSION_SECRET`. The Minecraft token is never stored.
+- `POST /auth` takes `{"xboxToken": "<XSTS token for http://xboxlive.com>",
+  "userHash": "<uhs>", "accessToken": "<Minecraft token, optional>"}`. Xbox
+  Live says who the player is (Xbox user id and gamertag), so accounts
+  without Minecraft: Java Edition can use Friends too. When the Minecraft
+  token has a Java profile, that name is shown instead of the gamertag. It
+  returns a 30-day session token signed with `SESSION_SECRET`. No token is
+  stored.
+- Friends are added by Java name or gamertag.
 - `GET /ws` with `Authorization: Bearer <session token>` opens the WebSocket.
   Messages are JSON with a `t` field (see `src/protocol.ts`); a plain `ping`
   is answered with `pong` by Cloudflare without waking the hub.
@@ -50,8 +55,8 @@ npx wrangler dev --var DEV_AUTH:1 --var SESSION_SECRET:0123456789abcdef012345678
 npm run smoke       # end-to-end test against the local server
 ```
 
-`DEV_AUTH=1` enables `POST /auth/dev?name=...`, which signs in without
-Mojang. Never set it on the deployed Worker.
+`DEV_AUTH=1` enables `POST /auth/dev?name=...[&java=1]`, which signs in
+without Xbox Live. Never set it on the deployed Worker.
 
 ## Free-tier budget
 

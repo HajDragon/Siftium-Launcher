@@ -203,13 +203,15 @@ void FriendsBridge::reconnect()
 
 void FriendsBridge::addFriend(const QString& name)
 {
-    static const QRegularExpression valid("^[A-Za-z0-9_]{3,16}$");
-    if (!valid.match(name.trimmed()).hasMatch())
+    // A Java name or an Xbox gamertag (spaces and a #1234 suffix allowed).
+    const QString trimmed = name.trimmed();
+    static const QRegularExpression valid("^[^\\x00-\\x1f\\x7f]{1,32}$");
+    if (!valid.match(trimmed).hasMatch())
     {
-        setNotice(tr("Minecraft names are 3 to 16 letters, digits or underscores."));
+        setNotice(tr("Type a Minecraft name or an Xbox gamertag."));
         return;
     }
-    m_client->addFriend(name);
+    m_client->addFriend(trimmed);
 }
 
 void FriendsBridge::accept(const QString& uuid)

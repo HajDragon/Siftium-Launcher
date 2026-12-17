@@ -1,10 +1,13 @@
 // Session tokens: base64url(JSON claims) + "." + base64url(HMAC-SHA256).
-// The Worker issues one after Mojang confirms who the player is, so the
-// player's Minecraft token is only ever sent once and never stored.
+// The Worker issues one after Xbox Live confirms who the player is, so the
+// player's Xbox and Minecraft tokens are only sent once and never stored.
 
 export interface Claims {
-  uuid: string; // Minecraft UUID, 32 hex characters, no dashes
-  name: string; // Minecraft username at sign-in time
+  id: string; // Xbox user id (XUID), decimal digits
+  name: string; // shown to friends: the Java name if there is one, else the gamertag
+  gamertag: string; // Xbox gamertag (modern form, with #suffix when it has one)
+  classic: string; // classic gamertag, also accepted when adding a friend
+  java: string; // Minecraft: Java Edition name, or "" when the account has none
   exp: number; // expiry, seconds since the epoch
 }
 
@@ -70,12 +73,31 @@ function isClaims(v: unknown): v is Claims {
   if (typeof v !== "object" || v === null) return false;
   const c = v as Record<string, unknown>;
   return (
-    typeof c.uuid === "string" &&
-    /^[0-9a-f]{32}$/.test(c.uuid) &&
-    typeof c.name === "string" &&
-    isValidName(c.name) &&
+    isXuid(c.id) &&
+    isGamertag(c.gamertag) &&
+    (c.classic === "" || isGamertag(c.classic)) &&
+    (c.java === "" || (typeof c.java === "string" && isValidName(c.java))) &&
+    c.name === (c.java || c.gamertag) &&
     typeof c.exp === "number"
   );
+}
+
+/** Xbox user ids are decimal numbers, up to 20 digits. */
+export function isXuid(v: unknown): v is string {
+  return typeof v === "string" && /^[0-9]{1,20}$/.test(v);
+}
+
+/**
+ * Gamertags: letters (any script), digits and spaces, optionally with a
+ * "#1234" suffix. Checked loosely: printable, no control characters.
+ */
+export function isGamertag(v: unknown): v is string {
+  return typeof v === "string" && v.length >= 1 && v.length <= 32 && v.trim() === v && /^[^\u0000-\u001f\u007f]+$/.test(v);
+}
+
+/** Lower-cased form used to look players up by name. */
+export function nameKey(name: string): string {
+  return name.toLowerCase();
 }
 
 /** Minecraft Java usernames: 3 to 16 letters, digits or underscores. */

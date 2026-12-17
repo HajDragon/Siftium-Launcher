@@ -22,7 +22,7 @@
 #include <minecraft/auth/AccountData.h>
 #include <ui/FriendsBridge.h>
 
-static const QString BOB = "0123456789abcdef0123456789abcdef";
+static const QString BOB = "2535412345678901";
 
 class FriendsClientTest : public QObject
 {
@@ -43,7 +43,7 @@ private slots:
     {
         FriendsClient client(nullptr);
         QSignalSpy changed(&client, &FriendsClient::friendsChanged);
-        client.handleMessage(R"({"t":"hello","uuid":"ffffffffffffffffffffffffffffffff","name":"Alice"})");
+        client.handleMessage(R"({"t":"hello","uuid":"2535400000000001","name":"Alice"})");
         QCOMPARE(client.myName(), QString("Alice"));
         client.handleMessage(QString(R"({"t":"friends","friends":[{"uuid":"%1","name":"Bob","state":"friend","online":false}]})").arg(BOB));
         QCOMPARE(client.friends().size(), 1);

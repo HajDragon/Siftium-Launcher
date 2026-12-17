@@ -1,18 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { isHost, parseClientMessage } from "../src/protocol";
 
-const friend = "0123456789abcdef0123456789abcdef";
+const friend = "2535412345678901";
 
 describe("parseClientMessage", () => {
   it("accepts friend actions", () => {
     expect(parseClientMessage(JSON.stringify({ t: "friend.add", name: "Notch" }))).toEqual({ t: "friend.add", name: "Notch" });
+    // Gamertags: spaces and a #suffix are fine.
+    expect(parseClientMessage(JSON.stringify({ t: "friend.add", name: "Cool Name#1234" }))?.t).toBe("friend.add");
     expect(parseClientMessage(JSON.stringify({ t: "friend.accept", uuid: friend }))?.t).toBe("friend.accept");
     expect(parseClientMessage(JSON.stringify({ t: "friend.remove", uuid: friend }))?.t).toBe("friend.remove");
   });
 
   it("rejects bad names and uuids", () => {
-    expect(parseClientMessage(JSON.stringify({ t: "friend.add", name: "a b" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: "friend.add", name: "" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: "friend.add", name: " padded" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: "friend.add", name: "a\nb" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: "friend.add", name: "x".repeat(33) }))).toBeNull();
     expect(parseClientMessage(JSON.stringify({ t: "friend.accept", uuid: "nope" }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ t: "friend.accept", uuid: "0123456789abcdef0123456789abcdef" }))).toBeNull();
   });
 
   const invite = { t: "invite", to: friend, address: "play.example.net", port: 25565, serverName: "Survival", mcVersion: "1.21.4", loader: "fabric" };

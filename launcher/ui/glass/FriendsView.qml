@@ -278,7 +278,7 @@ Item {
                 id: addBox
                 x: 20; y: 20
                 width: parent.width - 40 - addButton.width - 10
-                placeholder: "Add a friend by Minecraft name"
+                placeholder: "Minecraft name or gamertag"
                 onAccepted: addButton.clicked()
             }
             PillButton {
@@ -288,7 +288,7 @@ Item {
                 backdrop: sky
                 accent: true
                 text: "ADD"
-                enabled: addBox.text.trim().length >= 3
+                enabled: addBox.text.trim().length >= 1
                 onClicked: { friends.addFriend(addBox.text.trim()); addBox.text = ""; }
             }
 
@@ -344,7 +344,7 @@ Item {
                         visible: win.accepted.length === 0
                         x: 8; width: listCol.width - 16
                         wrapMode: Text.Wrap
-                        text: "No friends yet. Add someone by their Minecraft name; they need to open Friends in Siftium once."
+                        text: "No friends yet. Add someone by their Minecraft name or Xbox gamertag; they need to open Friends in Siftium once."
                         color: win.dim; font.family: win.sans; font.pixelSize: 13
                     }
                     Repeater {

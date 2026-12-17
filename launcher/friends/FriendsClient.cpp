@@ -36,6 +36,12 @@ namespace
 constexpr int PING_MS = 45 * 1000;
 constexpr int MAX_RETRY_S = 120;
 constexpr qint64 RENEW_BEFORE_S = 24 * 60 * 60;  // sign in again a day early
+constexpr int SESSION_FORMAT = 2;                 // 2: players are Xbox user ids
+
+QString javaNameOf(MinecraftAccount* account)
+{
+    return account->hasProfile() ? account->profileName() : QString();
+}
 }  // namespace
 
 FriendsClient::FriendsClient(QNetworkAccessManager* network, QObject* parent)
@@ -168,30 +174,17 @@ void FriendsClient::restart()
         setState(State::NeedsMicrosoft);
         return;
     }
-    if (!account->hasProfile())
-    {
-        // Mojang has no Java Edition player for this account, so it has no
-        // identity that friends could find.
-        m_accountId.clear();
-        setState(State::NeedsMicrosoft,
-                 account->ownsMinecraft()
-                     ? tr("%1 has no Minecraft name yet. Choose one on minecraft.net, then "
-                          "refresh the account in Accounts.")
-                           .arg(account->accountDisplayString())
-                     : tr("%1 doesn't have Minecraft: Java Edition. Friends needs the Microsoft "
-                          "account that owns the game.")
-                           .arg(account->accountDisplayString()));
-        return;
-    }
     m_accountId = account->internalId();
 
-    // A saved session for this account skips signing in.
+    // A saved session for this account skips signing in. Players are known
+    // by their Xbox identity, so accounts without Java Edition work too; a
+    // Java name that appeared or changed since means signing in again.
     auto saved = QJsonDocument::fromJson(
                      APPLICATION->settings()->get("FriendsSession").toString().toUtf8())
                      .object();
     qint64 now = QDateTime::currentSecsSinceEpoch();
-    if (saved["account"].toString() == m_accountId &&
-        saved["uuid"].toString() == account->profileId().remove('-') &&
+    if (saved["v"].toInt() == SESSION_FORMAT && saved["account"].toString() == m_accountId &&
+        saved["java"].toString() == javaNameOf(account.get()) &&
         saved["exp"].toInteger() > now + RENEW_BEFORE_S)
     {
         m_token = saved["token"].toString();
@@ -222,11 +215,28 @@ void FriendsClient::signIn()
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     request.setRawHeader("User-Agent", APPLICATION->getUserAgent().toUtf8());
-    QJsonObject body{{"accessToken", account->accessToken()}};
+    // Xbox Live proves who the player is; the Minecraft token only adds the
+    // Java Edition name when the account has one.
+    auto data = account->accountData();
+    const auto& xbox = data->xboxApiToken;
+    if (xbox.token.isEmpty() || data->userToken.extra.value("uhs").toString().isEmpty() ||
+        (xbox.notAfter.isValid() && xbox.notAfter < QDateTime::currentDateTimeUtc()))
+    {
+        // The Xbox sign-in is missing or expired: refresh the account first.
+        APPLICATION->accounts()->requestRefresh(m_accountId);
+        setState(State::Error, tr("Refreshing your Microsoft sign-in..."));
+        scheduleRetry();
+        return;
+    }
+    QJsonObject body{{"xboxToken", data->xboxApiToken.token},
+                     {"userHash", data->userToken.extra.value("uhs").toString()}};
+    if (account->hasProfile())
+        body["accessToken"] = account->accessToken();
+    const QString javaName = javaNameOf(account.get());
     m_authReply = m_network->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
     auto reply = m_authReply.data();
     connect(reply, &QNetworkReply::finished, this,
-            [this, reply]
+            [this, reply, javaName]
             {
                 reply->deleteLater();
                 if (reply->error() == QNetworkReply::OperationCanceledError)
@@ -238,7 +248,9 @@ void FriendsClient::signIn()
                     m_token = json["token"].toString();
                     m_uuid = json["uuid"].toString();
                     m_name = json["name"].toString();
-                    QJsonObject saved{{"account", m_accountId},
+                    QJsonObject saved{{"v", SESSION_FORMAT},
+                                      {"java", javaName},
+                                      {"account", m_accountId},
                                       {"uuid", m_uuid},
                                       {"name", m_name},
                                       {"token", m_token},
@@ -250,15 +262,16 @@ void FriendsClient::signIn()
                     return;
                 }
                 QString error = json["error"].toString();
-                if (error == "invalid_minecraft_token")
+                if (error == "invalid_xbox_token" || error == "invalid_minecraft_token")
                 {
                     // The account's token went stale: refresh it, then retry.
                     APPLICATION->accounts()->requestRefresh(m_accountId);
                     setState(State::Error, tr("Refreshing your Microsoft sign-in..."));
                 }
-                else if (error == "no_minecraft_profile")
+                else if (error == "account_mismatch")
                 {
-                    setState(State::NeedsMicrosoft, tr("This account doesn't own Minecraft."));
+                    setState(State::Error, tr("Your Microsoft sign-in is out of date. Remove the "
+                                              "account in Accounts and add it again."));
                     return;
                 }
                 else

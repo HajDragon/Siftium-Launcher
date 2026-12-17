@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./index";
+import { isGamertag, isValidName, isXuid, nameKey } from "./token";
 import {
   type ClientMessage,
   type FriendEntry,
@@ -8,6 +9,14 @@ import {
   MAX_FRIENDS,
   parseClientMessage,
 } from "./protocol";
+
+/** Who a socket belongs to, as the Worker verified it. */
+interface Identity {
+  id: string;
+  gamertag: string;
+  classic: string;
+  java: string;
+}
 
 /** What each open socket remembers; survives hibernation. */
 interface Attachment {
@@ -38,13 +47,21 @@ export class FriendsHub extends DurableObject<Env> {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sql.exec(`
-      CREATE TABLE IF NOT EXISTS users (
-        uuid TEXT PRIMARY KEY,
+      -- v1 keyed players by their Java UUID; v2 uses the Xbox user id so
+      -- accounts without Java Edition work too. v1 data is dropped once.
+      DROP TABLE IF EXISTS users;
+      DROP TABLE IF EXISTS rel;
+      CREATE TABLE IF NOT EXISTS players (
+        id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
-        name_lc TEXT NOT NULL
+        gamertag_lc TEXT NOT NULL,
+        classic_lc TEXT NOT NULL,
+        java_lc TEXT NOT NULL
       );
-      CREATE INDEX IF NOT EXISTS users_name_lc ON users (name_lc);
-      CREATE TABLE IF NOT EXISTS rel (
+      CREATE INDEX IF NOT EXISTS players_gamertag_lc ON players (gamertag_lc);
+      CREATE INDEX IF NOT EXISTS players_classic_lc ON players (classic_lc);
+      CREATE INDEX IF NOT EXISTS players_java_lc ON players (java_lc);
+      CREATE TABLE IF NOT EXISTS links (
         owner TEXT NOT NULL,
         other TEXT NOT NULL,
         state TEXT NOT NULL CHECK (state IN ('friend', 'incoming', 'outgoing')),
@@ -60,13 +77,24 @@ export class FriendsHub extends DurableObject<Env> {
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("expected websocket", { status: 426 });
     }
-    const uuid = request.headers.get("X-Siftium-Uuid") ?? "";
-    const name = request.headers.get("X-Siftium-Name") ?? "";
-    if (!/^[0-9a-f]{32}$/.test(uuid) || !/^[A-Za-z0-9_]{3,16}$/.test(name)) {
+    let who: Identity;
+    try {
+      who = JSON.parse(decodeURIComponent(request.headers.get("X-Siftium-Identity") ?? ""));
+    } catch {
       return new Response("bad identity", { status: 400 });
     }
+    if (
+      !isXuid(who?.id) ||
+      !isGamertag(who.gamertag) ||
+      (who.classic !== "" && !isGamertag(who.classic)) ||
+      (who.java !== "" && !isValidName(who.java))
+    ) {
+      return new Response("bad identity", { status: 400 });
+    }
+    const uuid = who.id;
+    const name = who.java || who.gamertag;
 
-    this.upsertUser(uuid, name);
+    this.upsertUser(who);
     const existing = this.socketsOf(uuid);
     const wasOnline = existing.length > 0;
     // Rate limits are per socket: refuse extra sockets rather than kick old
@@ -194,8 +222,16 @@ export class FriendsHub extends DurableObject<Env> {
   }
 
   private addFriend(ws: WebSocket, me: string, name: string) {
+    // A Java name or a gamertag; Java names win if both match different players.
+    const key = nameKey(name);
     const row = this.sql
-      .exec<{ uuid: string; name: string }>("SELECT uuid, name FROM users WHERE name_lc = ?", name.toLowerCase())
+      .exec<{ uuid: string; name: string }>(
+        "SELECT id AS uuid, name FROM players WHERE java_lc = ? OR gamertag_lc = ? OR classic_lc = ? ORDER BY java_lc = ? DESC LIMIT 1",
+        key,
+        key,
+        key,
+        key,
+      )
       .toArray()[0];
     if (!row) {
       return this.fail(ws, "unknown_player", `${name} has not used Siftium Friends yet.`);
@@ -213,8 +249,8 @@ export class FriendsHub extends DurableObject<Env> {
     if (this.countRel(me) >= MAX_FRIENDS || this.countRel(row.uuid) >= MAX_FRIENDS) {
       return this.fail(ws, "too_many", `Friends lists are limited to ${MAX_FRIENDS} people.`);
     }
-    this.sql.exec("INSERT INTO rel (owner, other, state) VALUES (?, ?, 'outgoing')", me, row.uuid);
-    this.sql.exec("INSERT INTO rel (owner, other, state) VALUES (?, ?, 'incoming')", row.uuid, me);
+    this.sql.exec("INSERT INTO links (owner, other, state) VALUES (?, ?, 'outgoing')", me, row.uuid);
+    this.sql.exec("INSERT INTO links (owner, other, state) VALUES (?, ?, 'incoming')", row.uuid, me);
     this.sendFriends(me);
     this.sendFriends(row.uuid);
   }
@@ -223,14 +259,14 @@ export class FriendsHub extends DurableObject<Env> {
     if (this.stateOf(me, other) !== "incoming") {
       return this.fail(ws, "no_request", "There is no friend request to accept.");
     }
-    this.sql.exec("UPDATE rel SET state = 'friend' WHERE (owner = ? AND other = ?) OR (owner = ? AND other = ?)", me, other, other, me);
+    this.sql.exec("UPDATE links SET state = 'friend' WHERE (owner = ? AND other = ?) OR (owner = ? AND other = ?)", me, other, other, me);
     this.sendFriends(me);
     this.sendFriends(other);
   }
 
   /** Removes a friend, declines a request or cancels one we sent. */
   private removeFriend(me: string, other: string) {
-    this.sql.exec("DELETE FROM rel WHERE (owner = ? AND other = ?) OR (owner = ? AND other = ?)", me, other, other, me);
+    this.sql.exec("DELETE FROM links WHERE (owner = ? AND other = ?) OR (owner = ? AND other = ?)", me, other, other, me);
     this.sendFriends(me);
     this.sendFriends(other);
   }
@@ -249,22 +285,37 @@ export class FriendsHub extends DurableObject<Env> {
 
   // ---------------------------------------------------------------------
 
-  private upsertUser(uuid: string, name: string) {
-    const row = this.sql.exec<{ name: string }>("SELECT name FROM users WHERE uuid = ?", uuid).toArray()[0];
-    if (row?.name === name) return; // no write needed
-    // A name can move to a new owner after a rename; the newest sign-in wins.
-    this.sql.exec("UPDATE users SET name_lc = '' WHERE name_lc = ? AND uuid != ?", name.toLowerCase(), uuid);
+  private upsertUser(who: Identity) {
+    const name = who.java || who.gamertag;
+    const gamertag = nameKey(who.gamertag);
+    const classic = who.classic ? nameKey(who.classic) : "";
+    const java = who.java ? nameKey(who.java) : "";
+    const row = this.sql
+      .exec<{ name: string; gamertag_lc: string; classic_lc: string; java_lc: string }>(
+        "SELECT name, gamertag_lc, classic_lc, java_lc FROM players WHERE id = ?",
+        who.id,
+      )
+      .toArray()[0];
+    if (row && row.name === name && row.gamertag_lc === gamertag && row.classic_lc === classic && row.java_lc === java) {
+      return; // no write needed
+    }
+    // Names can move to a new owner after a rename; the newest sign-in wins.
+    if (java) this.sql.exec("UPDATE players SET java_lc = '' WHERE java_lc = ? AND id != ?", java, who.id);
+    this.sql.exec("UPDATE players SET gamertag_lc = '' WHERE gamertag_lc = ? AND id != ?", gamertag, who.id);
+    if (classic) this.sql.exec("UPDATE players SET classic_lc = '' WHERE classic_lc = ? AND id != ?", classic, who.id);
     this.sql.exec(
-      "INSERT INTO users (uuid, name, name_lc) VALUES (?, ?, ?) ON CONFLICT (uuid) DO UPDATE SET name = excluded.name, name_lc = excluded.name_lc",
-      uuid,
+      "INSERT INTO players (id, name, gamertag_lc, classic_lc, java_lc) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, gamertag_lc = excluded.gamertag_lc, classic_lc = excluded.classic_lc, java_lc = excluded.java_lc",
+      who.id,
       name,
-      name.toLowerCase(),
+      gamertag,
+      classic,
+      java,
     );
   }
 
   private stateOf(owner: string, other: string): string | undefined {
     return this.sql
-      .exec<{ state: string }>("SELECT state FROM rel WHERE owner = ? AND other = ?", owner, other)
+      .exec<{ state: string }>("SELECT state FROM links WHERE owner = ? AND other = ?", owner, other)
       .toArray()[0]?.state;
   }
 
@@ -273,13 +324,13 @@ export class FriendsHub extends DurableObject<Env> {
   }
 
   private countRel(owner: string): number {
-    return this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM rel WHERE owner = ?", owner).one().n;
+    return this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM links WHERE owner = ?", owner).one().n;
   }
 
   private friendsOf(uuid: string): FriendEntry[] {
     return this.sql
       .exec<{ other: string; name: string; state: FriendEntry["state"] }>(
-        "SELECT r.other AS other, u.name AS name, r.state AS state FROM rel r JOIN users u ON u.uuid = r.other WHERE r.owner = ? ORDER BY u.name_lc",
+        "SELECT r.other AS other, u.name AS name, r.state AS state FROM links r JOIN players u ON u.id = r.other WHERE r.owner = ? ORDER BY lower(u.name)",
         uuid,
       )
       .toArray()
@@ -300,7 +351,7 @@ export class FriendsHub extends DurableObject<Env> {
 
   private broadcastPresence(uuid: string, online: boolean) {
     const friends = this.sql
-      .exec<{ other: string }>("SELECT other FROM rel WHERE owner = ? AND state = 'friend'", uuid)
+      .exec<{ other: string }>("SELECT other FROM links WHERE owner = ? AND state = 'friend'", uuid)
       .toArray();
     const msg: ServerMessage = { t: "presence", uuid, online };
     for (const f of friends) {

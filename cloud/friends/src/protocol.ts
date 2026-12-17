@@ -49,7 +49,8 @@ export type ServerMessage =
   | { t: "modsync.reply"; from: string; fromName: string; reqId: string; manifest?: unknown; error?: string }
   | { t: "error"; code: string; message: string; ref?: string };
 
-const UUID = /^[0-9a-f]{32}$/;
+// Player ids are Xbox user ids (XUIDs). The field keeps its old name "uuid".
+const UUID = /^[0-9]{1,20}$/;
 const REQ_ID = /^[A-Za-z0-9_-]{1,64}$/;
 // A host name, an IPv4 address or a bracketed IPv6 address. No spaces,
 // no schemes, no paths: the launcher puts this straight into servers.dat.
@@ -80,7 +81,10 @@ export function parseClientMessage(text: string): ClientMessage | null {
   const m = v as Record<string, unknown>;
   switch (m.t) {
     case "friend.add":
-      return typeof m.name === "string" && /^[A-Za-z0-9_]{3,16}$/.test(m.name) ? { t: m.t, name: m.name } : null;
+      // A Java name or an Xbox gamertag (any script, spaces, optional #1234).
+      return typeof m.name === "string" && m.name.trim() === m.name && /^[^\u0000-\u001f\u007f]{1,32}$/.test(m.name)
+        ? { t: m.t, name: m.name }
+        : null;
     case "friend.accept":
     case "friend.remove":
       return isUuid(m.uuid) ? { t: m.t, uuid: m.uuid } : null;

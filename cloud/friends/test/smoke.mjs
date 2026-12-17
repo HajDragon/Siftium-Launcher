@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 
 const base = process.argv[2] ?? "http://127.0.0.1:8787";
 
-async function signIn(name) {
-  const res = await fetch(`${base}/auth/dev?name=${name}`, { method: "POST" });
+async function signIn(name, java = false) {
+  const res = await fetch(`${base}/auth/dev?name=${encodeURIComponent(name)}${java ? "&java=1" : ""}`, { method: "POST" });
   assert.equal(res.status, 200, `sign-in for ${name}`);
   return res.json();
 }
@@ -44,8 +44,9 @@ function connect(token) {
 
 const t = (type, extra = () => true) => (m) => m.t === type && extra(m);
 
-const alice = await signIn("Alice_" + Date.now() % 100000);
-const bob = await signIn("Bob_" + Date.now() % 100000);
+// Alice has Java Edition; Bob only has an Xbox gamertag.
+const alice = await signIn("Alice_" + Date.now() % 100000, true);
+const bob = await signIn("Bob Gamer#" + Date.now() % 10000);
 const a = await connect(alice.token);
 const b = await connect(bob.token);
 assert.equal((await a.next(t("hello"))).uuid, alice.uuid);
