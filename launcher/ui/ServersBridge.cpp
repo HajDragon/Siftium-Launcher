@@ -169,14 +169,16 @@ QVariantList ServersBridge::list() const
 QString ServersBridge::pixelFont() const
 {
     // Minecrafter is free for personal use only, so it is not shipped: the
-    // user drops it in <data dir>/fonts and the UI picks it up.
+    // user can drop it in <data dir>/fonts and the UI picks it up. Otherwise
+    // the bundled Silkscreen (SIL OFL) is used, so release builds still get
+    // a pixel font.
     QDir fonts("fonts");
     for (auto& file : fonts.entryList({"*.ttf", "*.otf"}, QDir::Files))
     {
         if (file.contains("minecrafter", Qt::CaseInsensitive))
             return QUrl::fromLocalFile(fonts.absoluteFilePath(file)).toString();
     }
-    return {};
+    return QStringLiteral("qrc:/fonts/Silkscreen-Bold.ttf");
 }
 
 QString ServersBridge::log(const QString& name) const

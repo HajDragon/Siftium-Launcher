@@ -1157,6 +1157,12 @@ qt_add_resources(Launcher_logic "siftium_branding"
           resources/siftium/server-on.mp3
           resources/siftium/server-off.mp3
 )
+# Bundled pixel font for the glass UI headings (SIL OFL, see fonts/OFL.txt).
+qt_add_resources(Launcher_logic "fonts"
+    PREFIX "/fonts"
+    BASE resources/fonts
+    FILES resources/fonts/Silkscreen-Bold.ttf
+)
 # Bundled calm wallpapers for the glass backdrop (see wallpapers/CREDITS.md).
 qt_add_resources(Launcher_logic "wallpapers"
     PREFIX "/wallpapers"
