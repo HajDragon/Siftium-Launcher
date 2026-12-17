@@ -55,9 +55,10 @@ need help or found a bug.
 
 See [BUILD.md](BUILD.md) for how to build it.
 
-The UI uses the Minecrafter font by JoannaVu when it is installed in the
-launcher's data folder under `fonts/`. It is free for personal use only, so it
-is not included; without it the UI falls back to a regular font.
+The UI headings use the bundled Silkscreen pixel font (SIL Open Font License,
+see `launcher/resources/fonts/OFL.txt`). If the Minecrafter font by JoannaVu is
+installed in the launcher's data folder under `fonts/`, it is used instead. It
+is free for personal use only, so it is not included.
 
 # License
 
