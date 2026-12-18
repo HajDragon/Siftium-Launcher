@@ -198,6 +198,37 @@ Item {
                 width: scroller.width
                 spacing: 14
 
+                // Updates: always shows the version and whether a newer release exists.
+                Rectangle {
+                    visible: view.showRail && settingsForm.current === "launcher-settings"
+                    width: parent.width
+                    height: updateCol.height + 32
+                    radius: 22
+                    color: Qt.alpha(theme.fg, 0.06)
+                    border.color: Qt.alpha(theme.fg, 0.14)
+                    Column {
+                        id: updateCol
+                        x: 20; y: 16
+                        width: parent.width - 40
+                        spacing: 10
+                        Text {
+                            text: "Updates"
+                            color: theme.text; font.family: view.sans; font.pixelSize: 16; font.weight: Font.DemiBold
+                        }
+                        Text {
+                            width: parent.width; wrapMode: Text.Wrap
+                            text: updater.status
+                            color: view.dim; font.family: view.sans; font.pixelSize: 14
+                        }
+                        PillButton {
+                            pixel: false
+                            enabled: !updater.busy
+                            text: updater.available ? (updater.inPlace ? "Update now" : "Open download page") : "Check for updates"
+                            onClicked: updater.available ? updater.install() : updater.check()
+                        }
+                    }
+                }
+
                 Repeater {
                     model: settingsForm.form
                     delegate: Column {

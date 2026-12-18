@@ -157,6 +157,8 @@ set(LAUNCH_SOURCES
 set(UPDATE_SOURCES
     updater/GoUpdate.h
     updater/GoUpdate.cpp
+    updater/SelfUpdater.h
+    updater/SelfUpdater.cpp
     updater/UpdateChecker.h
     updater/UpdateChecker.cpp
     updater/DownloadTask.h
@@ -846,6 +848,7 @@ SET(LAUNCHER_SOURCES
     ui/AccountsBridge.cpp
     ui/WallpaperBridge.cpp
     ui/AboutBridge.cpp
+    ui/UpdaterBridge.cpp
     ui/NewInstanceBridge.cpp
     ui/ServersBridge.cpp
     ui/FriendsBridge.cpp
@@ -862,6 +865,7 @@ SET(LAUNCHER_SOURCES
     ui/AccountsBridge.h
     ui/WallpaperBridge.h
     ui/AboutBridge.h
+    ui/UpdaterBridge.h
     ui/NewInstanceBridge.h
     ui/ServersBridge.h
     ui/FriendsBridge.h

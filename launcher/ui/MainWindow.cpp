@@ -110,6 +110,7 @@
 #include "ui/AccountsBridge.h"
 #include "ui/WallpaperBridge.h"
 #include "ui/AboutBridge.h"
+#include "ui/UpdaterBridge.h"
 #include "ui/NewInstanceBridge.h"
 #include "ui/ServersBridge.h"
 #include "ui/FriendsBridge.h"
@@ -1417,6 +1418,7 @@ void MainWindow::setupGlassUi()
                                       new AccountFaceProvider(accountsBridge));
     quick->rootContext()->setContextProperty("accounts", accountsBridge);
     quick->rootContext()->setContextProperty("about", new AboutBridge(this));
+    quick->rootContext()->setContextProperty("updater", new UpdaterBridge(APPLICATION->selfUpdater(), this));
     auto friendsClient = new FriendsClient(APPLICATION->network().get(), this);
     friendsClient->setServerUrl(
         QUrl(APPLICATION->settings()->get("FriendsServerUrl").toString()));
