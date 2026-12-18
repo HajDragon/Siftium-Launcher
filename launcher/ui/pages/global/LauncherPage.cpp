@@ -54,7 +54,6 @@
 #include <algorithm>
 
 #include "updater/UpdateChecker.h"
-#include "updater/SelfUpdater.h"
 
 #include <FileSystem.h>
 #include "Application.h"
@@ -115,19 +114,7 @@ LauncherPage::LauncherPage(QWidget* parent)
     }
     else
     {
-        // Legacy channel updater is off: hide its widgets, show the GitHub release updater.
-        ui->updateChannelLabel->setVisible(false);
-        ui->updateChannelComboBox->setVisible(false);
-        ui->updateChannelDescLabel->setVisible(false);
-        auto* up = APPLICATION->selfUpdater();
-        connect(up, &SelfUpdater::stateChanged, this, &LauncherPage::refreshUpdateStatus);
-        connect(ui->updateActionButton, &QPushButton::clicked, this, [up] {
-            if (up->state() == SelfUpdater::Available)
-                up->install();
-            else
-                up->check();
-        });
-        refreshUpdateStatus();
+        ui->updateSettingsBox->setHidden(true);
     }
     connect(ui->fontSizeBox, &QSpinBox::valueChanged, this,
             &LauncherPage::refreshFontPreview);
@@ -652,39 +639,3 @@ void LauncherPage::retranslate()
 }
 
 #include "moc_LauncherPage.cpp"
-
-void LauncherPage::refreshUpdateStatus()
-{
-    auto* up = APPLICATION->selfUpdater();
-    QString text = tr("Current version: %1").arg(BuildConfig.versionString());
-    QString button = tr("Check for updates");
-    bool enabled = true;
-    switch (up->state())
-    {
-        case SelfUpdater::Checking:
-            text += "\n" + tr("Checking for updates...");
-            enabled = false;
-            break;
-        case SelfUpdater::UpToDate:
-            text += "\n" + tr("You are up to date.");
-            break;
-        case SelfUpdater::Available:
-            text += "\n" + tr("Version %1 is available.").arg(up->latestVersion());
-            button = up->canInstallInPlace() ? tr("Update now") : tr("Open download page");
-            if (!up->error().isEmpty())
-                text += "\n" + up->error();
-            break;
-        case SelfUpdater::Downloading:
-            text += "\n" + tr("Downloading update...");
-            enabled = false;
-            break;
-        case SelfUpdater::Failed:
-            text += "\n" + tr("Could not check for updates: %1").arg(up->error());
-            break;
-        default:
-            break;
-    }
-    ui->updateStatusLabel->setText(text);
-    ui->updateActionButton->setText(button);
-    ui->updateActionButton->setEnabled(enabled);
-}

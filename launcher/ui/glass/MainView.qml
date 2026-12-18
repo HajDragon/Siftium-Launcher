@@ -561,3 +561,47 @@ Item {
         Accessible.name: root.selectedInfo.running ? "Stop instance" : "Play instance"
     }
 }
+
+    // ---------- update banner ----------
+    // Shows whenever a newer release exists. The x only hides it for this run,
+    // so it is back the next time the launcher starts.
+    Glass {
+        id: updateBanner
+        property bool dismissed: false
+        visible: updater.available && !dismissed
+        backdrop: sky
+        z: 100
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 12
+        width: Math.min(parent.width - 48, bannerRow.implicitWidth + 40)
+        height: 52
+        radius: 26
+        tint: Qt.rgba(0.30, 0.16, 0.50, 0.55)
+
+        Row {
+            id: bannerRow
+            anchors.centerIn: parent
+            spacing: 14
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Version " + updater.latest + " is available. Would you like to update now?"
+                color: theme.text; font.family: root.sans; font.pixelSize: 14
+            }
+            PillButton {
+                anchors.verticalCenter: parent.verticalCenter
+                height: 34; accent: true; pixel: false
+                text: updater.inPlace ? "Update now" : "Download"
+                onClicked: updater.install()
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "\u2715"
+                color: root.dim; font.pixelSize: 16
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: updateBanner.dismissed = true }
+                Accessible.role: Accessible.Button
+                Accessible.name: "Hide until next launch"
+            }
+        }
+    }
+}

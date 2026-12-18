@@ -59,20 +59,6 @@
            </widget>
           </item>
           <item>
-           <widget class="QLabel" name="updateStatusLabel">
-            <property name="wordWrap">
-             <bool>true</bool>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QPushButton" name="updateActionButton">
-            <property name="text">
-             <string>Check for updates</string>
-            </property>
-           </widget>
-          </item>
-          <item>
            <widget class="QLabel" name="updateChannelLabel">
             <property name="text">
              <string>Up&amp;date Channel:</string>

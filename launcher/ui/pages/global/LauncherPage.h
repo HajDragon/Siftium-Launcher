@@ -84,7 +84,6 @@ private:
     void loadSettings();
 
 private slots:
-    void refreshUpdateStatus();
     void on_instDirBrowseBtn_clicked();
     void on_modsDirBrowseBtn_clicked();
     void on_iconsDirBrowseBtn_clicked();
