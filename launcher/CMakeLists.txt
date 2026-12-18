@@ -157,6 +157,8 @@ set(LAUNCH_SOURCES
 set(UPDATE_SOURCES
     updater/GoUpdate.h
     updater/GoUpdate.cpp
+    updater/SelfUpdater.h
+    updater/SelfUpdater.cpp
     updater/UpdateChecker.h
     updater/UpdateChecker.cpp
     updater/DownloadTask.h

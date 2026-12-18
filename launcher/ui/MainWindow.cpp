@@ -71,6 +71,9 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QInputDialog>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QPushButton>
 #include <QLabel>
 #include <QLineEdit>
 #include <QToolButton>
@@ -94,6 +97,7 @@
 #include <updater/DownloadTask.h>
 #include <updater/ExternalUpdater.h>
 #include <updater/UpdateChecker.h>
+#include <updater/SelfUpdater.h>
 #include <DesktopServices.h>
 
 #include "ui/instanceview/InstanceProxyModel.h"
@@ -1306,6 +1310,43 @@ MainWindow::MainWindow(QWidget* parent)
 
     // TODO: refresh accounts here?
     // auto accounts = APPLICATION->accounts();
+
+    // Update banner: shown whenever a newer release exists. Closing it only hides it for
+    // this run, so it is back the next time the launcher starts.
+    {
+        auto* banner = new QFrame(ui->centralWidget);
+        banner->setFrameShape(QFrame::StyledPanel);
+        banner->setStyleSheet("QFrame { background: #3b2a66; border-radius: 4px; } QLabel { color: white; }");
+        auto* row = new QHBoxLayout(banner);
+        row->setContentsMargins(10, 4, 6, 4);
+        auto* text = new QLabel(banner);
+        auto* now = new QPushButton(tr("Update now"), banner);
+        auto* close = new QToolButton(banner);
+        close->setText(QStringLiteral("✕"));
+        close->setAutoRaise(true);
+        close->setToolTip(tr("Hide until the next launch"));
+        row->addWidget(text, 1);
+        row->addWidget(now);
+        row->addWidget(close);
+        ui->centralLayout->insertWidget(0, banner);
+        auto* up = APPLICATION->selfUpdater();
+        auto refresh = [banner, text, now, up] {
+            bool show = up->state() == SelfUpdater::Available;
+            if (show) {
+                text->setText(tr("Version %1 is available. Would you like to update now?").arg(up->latestVersion()));
+                now->setText(up->canInstallInPlace() ? tr("Update now") : tr("Download"));
+            }
+            banner->setVisible(show);
+        };
+        connect(up, &SelfUpdater::stateChanged, banner, refresh);
+        connect(now, &QPushButton::clicked, up, &SelfUpdater::install);
+        // Hidden by the user: stays hidden until a new launch, even if another check runs.
+        connect(close, &QToolButton::clicked, banner, [banner, up] {
+            banner->setVisible(false);
+            QObject::disconnect(up, nullptr, banner, nullptr);
+        });
+        refresh();
+    }
 
     // load the news
     {

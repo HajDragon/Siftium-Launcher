@@ -70,6 +70,7 @@ class IconList;
 class QNetworkAccessManager;
 class JavaInstallList;
 class UpdateChecker;
+class SelfUpdater;
 class BaseDetachedToolFactory;
 class TranslationsModel;
 class ITheme;
@@ -136,6 +137,7 @@ public:
 
     void setApplicationTheme(const QString& name, bool initial);
 
+    SelfUpdater* selfUpdater() { return m_selfUpdater.get(); }
     shared_qobject_ptr<UpdateChecker> updateChecker()
     {
         return m_updateChecker;
@@ -284,6 +286,7 @@ private:
     shared_qobject_ptr<QNetworkAccessManager> m_network;
 
     shared_qobject_ptr<UpdateChecker> m_updateChecker;
+    std::unique_ptr<SelfUpdater> m_selfUpdater;
     shared_qobject_ptr<AccountList> m_accounts;
 
     shared_qobject_ptr<HttpMetaCache> m_metacache;

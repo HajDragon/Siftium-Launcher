@@ -116,6 +116,7 @@
 #include "java/JavaInstallList.h"
 
 #include "updater/UpdateChecker.h"
+#include "updater/SelfUpdater.h"
 
 #include "tools/JProfiler.h"
 #include "tools/JVisualVM.h"
@@ -786,6 +787,11 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
                                                 BuildConfig.VERSION_CHANNEL));
         qDebug() << "<> Updater started.";
     }
+
+    // GitHub release updater (check at startup; the main window shows the banner)
+    m_selfUpdater.reset(new SelfUpdater(m_network));
+    if (m_settings->get("AutoUpdate").toBool())
+        m_selfUpdater->check();
 
     // Instance icons
     {
