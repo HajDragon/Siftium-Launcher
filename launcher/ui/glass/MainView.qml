@@ -560,7 +560,6 @@ Item {
         Accessible.role: Accessible.Button
         Accessible.name: root.selectedInfo.running ? "Stop instance" : "Play instance"
     }
-}
 
     // ---------- update banner ----------
     // Shows whenever a newer release exists. The x only hides it for this run,
